@@ -13,22 +13,22 @@ Replace them with Zero values once they are confirmed.
 | Duration | 5 s × level | rAthena RE `skill_db.yml` |
 | Blocks | Melee physical only; magic and ranged pass | rAthena `battle.cpp` (`BF_SHORT`) |
 | Misses consume it | No (zero damage is ignored first) | rAthena `battle.cpp` |
-| Cast time, level 1 | 3.2 s variable + 0.8 s fixed, lower at higher levels | rAthena RE `skill_db.yml` |
+| Cast time | 3.2 s variable + 0.8 s fixed at level 1, 0.32 s + 0.08 s at level 10 (same on Zero) | Zero client `skilldelaylist.lub`, rAthena RE `skill_db.yml` |
 
 ## Energy Coat (`MG_ENERGYCOAT`)
 
 | Fact | Value | Source |
 |---|---|---|
-| Fixed cast | 5 s | rAthena RE `skill_db.yml` |
+| Fixed cast | 2.5 s on Zero (5 s on Renewal) | Zero client `skilldelaylist.lub` |
 | Duration | 300 s | rAthena RE `skill_db.yml` |
 
 ## Meteor Storm (`WZ_METEOR`)
 
 | Fact | Value | Source |
 |---|---|---|
-| Cast | 6.3 s variable + 1.5 s fixed | rAthena RE `skill_db.yml` |
-| After-cast delay | 1 s | rAthena RE `skill_db.yml` |
-| Cooldown | 2.5 s at level 1, rising with level | rAthena RE `skill_db.yml` |
+| Cast | 4.8 s variable + 1.2 s fixed at every level | Zero client `skilldelaylist.lub`; measured 4714 ms with DEX 10, INT 18 in the Zero lab |
+| After-cast delay | 0.3 s | same; measured |
+| Cooldown | 2.5 s | same; measured |
 
 ## General rules
 
