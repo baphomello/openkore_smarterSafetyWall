@@ -49,6 +49,10 @@ Replace them with Zero values once they are confirmed.
 | Mage tree | Renewal Mage skills plus Earth Spike (5, needs Stone Curse 1) | Zero client `skillinfoz/skilltreeview.lub`, `skillinfolist.lub` |
 | Wizard tree | Wizard skills plus Mystical Amplification (10), Stave Crasher (1), Napalm Vulcan (5), Soul Drain (10), Ganbantein (1), Gravitational Field (5) | same |
 | Quest skills shown in the trees | Energy Coat (Mage), Sight Blaster (Wizard) | same (`Type = Quest`) |
+| Job level caps | Novice 10, first class 50, second class 70 (69 skill points) | rozeroplanner.com (Zero Global v0.35.0 data) |
+| Wizard job bonus at job 70 | STR +3, AGI +8, VIT +5, INT +17, DEX +9, LUK +3 | same; confirmed in the Zero lab |
+| Status points | Same table as rAthena up to 99 (710 at base 70); raise cost 2..11 | same; rAthena `statpoint.yml` |
+| Test character | Base/job 70/70, built from scratch | Project owner |
 
 The Zero lab gives the server and the client copy these trees; the skills keep
 their Renewal effects.
