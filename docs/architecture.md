@@ -1,60 +1,70 @@
 # Architecture
 
-Status: design. Only `Plugin` and `Model::RunningAverage` exist today; the
-rest is the agreed target. Update this page when that changes.
+Status: the Golden Thief Bug fight runs end to end. Trackers, the planner and
+the action classes below are still the target design; today one tactic
+decides from a plain snapshot.
 
-## Decision loop
+## Decision loop (built)
 
 ```
- server packets ──> Trackers ──> Fight state ──> Planner ──> Executor ──> OpenKore AI
-                        ^                                         │
-                        └──────────── outcome of the action ──────┘
+ AI_pre (every 0.15 s) ──> Adapter::Kore->busy? ──yes──> wait
+                                   │ no
+                                   v
+                 Adapter::Kore->snapshot ──> Tactic::SafetyWalls->decide ──> Adapter::Kore->execute
+                                                                                   │
+ hooks: monster_disappeared (boss died), packet_skillfail (Water Ball on a dry cell)
 ```
 
-1. **Trackers** turn packets into facts: where my Safety Walls are, how long
-   my casts took, how the MVP swings and hits.
-2. **Fight state** is an immutable snapshot of those facts for one AI tick.
-3. **Planner** estimates the safe window and ranks the actions that fit.
-4. **Executor** queues the chosen action as normal OpenKore tasks.
-5. The result (cast finished, interrupted, wall broken) feeds the trackers.
+- The snapshot is a plain hash (cells, HP/SP, skills, my ground units), so
+  the tactic and the geometry are tested without OpenKore.
+- `busy` keeps requests from being sent while the server would drop them:
+  during a cast, while a skill task waits for its confirmation, while the
+  character walks, while Water Ball balls still fire, and during the
+  caster's attack motion after a cast.
 
 ## Packages
 
 | Package | Responsibility | Depends on OpenKore? |
 |---|---|---|
-| `MvpTactician::Plugin` | Composition root: builds objects, registers hooks and commands, unloads cleanly | Yes |
-| `MvpTactician::Adapter::*` | Read OpenKore state and send requests (spells, statuses, skills, AI queue) | Yes |
-| `MvpTactician::Tracker::SafetyWall` | Walls under the character, blocked hits, expiry | No |
-| `MvpTactician::Tracker::CastProfile` | Observed cast duration per skill and level | No |
-| `MvpTactician::Tracker::ThreatProfile` | Swing interval, hit rate and damage per MVP | No |
-| `MvpTactician::Model::RunningAverage` | Bounded mean used by the trackers | No |
-| `MvpTactician::Model::FightState` | Snapshot handed to the planner | No |
-| `MvpTactician::Planner` | Safe window estimate and action choice | No |
-| `MvpTactician::Action::*` | One class per tactical option, same interface | No |
-| `MvpTactician::Executor` | Runs the chosen action through adapters | Through adapters |
+| `MvpTactician::Plugin` | Composition root: commands, hooks, pacing, fight summary | Yes |
+| `MvpTactician::Adapter::Kore` | Snapshot of the game, `busy` check, AI tasks for actions, dry-cell memory | Yes |
+| `MvpTactician::Tactic::SafetyWalls` | One decision per tick for a melee boss fought from Safety Walls (`kite` or `around`) | No |
+| `MvpTactician::Geometry` | Chebyshev distance, wall cells, nearest and best neighbor cells | No |
+| `MvpTactician::Model::RunningAverage` | Bounded mean for the planned trackers | No |
 
-## Action interface
+Planned, not built: `Tracker::*` (cast profile, threat profile, wall
+durability), `Model::FightState`, `Planner`, `Action::*`, `Executor`.
 
-Every action answers the same questions, so the planner never needs to know
-which actions exist:
+## Tactic::SafetyWalls
 
-| Method | Answer |
-|---|---|
-| `isAvailable($state)` | Can it run now (skill learned, SP, item, cooldown)? |
-| `durationSeconds($state)` | How long the character is exposed while doing it |
-| `value($state)` | How much it helps right now (damage, safety, recovery) |
-| `execute($executor, $state)` | Queue it |
+Priority, first match wins:
+
+1. Not on a live wall (or on one over a cell without footing): step onto a
+   spare wall, or wall a cell with footing, or walk to one, or wall under me.
+2. Boss within 2 cells and no spare: pre-place the spare wall.
+3. Boss within 2 cells and outside my Quagmire: Quagmire under me.
+4. Eggs within Lord of Vermilion's splash of the boss: Lord of Vermilion on the boss.
+5. Water Ball on the boss, only from a water cell.
+
+| Pattern | Standing cells | Next wall |
+|---|---|---|
+| `kite` | Water cells touching the map's walls | Neighbor wall cell farthest from the boss |
+| `around` | Any water cell | Neighbor cell next to the boss |
+
+A wall counts as gone 4 s before its 50 s run out, which covers a Water Ball
+volley (the caster cannot walk until it ends).
 
 ## OpenKore integration points
 
 | Need | OpenKore source |
 |---|---|
-| Ground units (Safety Wall) | `%spells` / `@spellsID`, `whenGroundStatus` in `src/Misc.pm` |
-| My cast start and duration | `packet/skill_cast` |
-| Hits on me (damage, miss, block) | `packet/actor_action` and skill damage packets |
-| Statuses (Energy Coat, post delay) | `$char->{statuses}` |
-| Queue a skill | `main::ai_skillUse2` |
-| Move one cell | `$char->move` / `main::ai_route` |
+| My ground units (Safety Wall 0x7E, Quagmire 0x8E, Water Ball 0x86) | `%spells` (`type`, `sourceID`, `pos`) |
+| Boss death vs out of sight | `monster_disappeared` hook, `$monster->{dead}` |
+| Skill refused | `packet_skillfail` hook (`skillID`, `cause`) |
+| Walk still running | `Utils::actorFinishedMovement` |
+| Attack motion | `$char->{attack_delay}` (ms) and `$char->{last_skill_time}` |
+| Queue a skill | `AI::ai_skillUse` (target ID, or x and y for ground skills) |
+| Move one cell | `$char->move` |
 
 ## Why not change OpenKore's attack AI
 

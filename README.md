@@ -9,8 +9,10 @@ The target is a local, offline **Ragnarok Zero Global** setup (base level
 cap 80) and its Memorial Dungeons: Prontera Culvert (Ancient Golden Thief
 Bug), Orc's Memory (Fallen Orc Hero) and Ant Hell 1F (Maya).
 
-> **Status: pre-alpha.** The plugin loads and answers `mvpt status`. No
-> tactics run yet. See the [roadmap](docs/roadmap.md).
+> **Status: pre-alpha.** The Golden Thief Bug fight (Prontera Culvert) runs:
+> Safety Walls, Quagmire, Lord of Vermilion on the eggs and Water Ball. The
+> other memorials and the safe-window planner are still to do. See the
+> [roadmap](docs/roadmap.md).
 
 ## How it decides
 
@@ -49,7 +51,18 @@ OpenKore loads `plugins/mvpTactician/mvpTactician.pl` at startup. With
 
 | Command | Effect |
 |---|---|
-| `mvpt status` | Shows the plugin version and current mode |
+| `mvpt start` | Fights the Golden Thief Bug until it dies or the character does |
+| `mvpt observe` | Logs each decision it would take, without acting |
+| `mvpt stop` | Stops and prints the fight summary |
+| `mvpt status` | Shows the mode and the summary so far |
+
+| Config key (`config.txt`) | Values | Default |
+|---|---|---|
+| `mvpt_pattern` | `kite`: walk along the map's walls away from the boss. `around`: circle the boss on the cells next to it | `kite` |
+
+Change it at runtime with `conf -f mvpt_pattern around` (`-f` adds the key
+when `config.txt` does not have it), then `mvpt start`. The character needs
+Blue Gemstones for Safety Wall.
 
 ## Development
 
