@@ -46,12 +46,18 @@ Replace them with Zero values once they are confirmed.
 | Orc's Memory boss | Fallen Orc Hero (#3901), Lv 70, 2,110,562 HP, Demi-Human, Earth 2, Large | rozerodb.com Memorial Dungeons |
 | Orc's Memory mechanic | Shaman's Flowers (#3903) empower the boss while alive | rozerodb.com Memorial Dungeons |
 | Ant Hell 1F (Maya) | Announced, no details yet | rozerodb.com Memorial Dungeons |
+| Mage tree | Renewal Mage skills plus Earth Spike (5, needs Stone Curse 1) | Zero client `skillinfoz/skilltreeview.lub`, `skillinfolist.lub` |
+| Wizard tree | Wizard skills plus Mystical Amplification (10), Stave Crasher (1), Napalm Vulcan (5), Soul Drain (10), Ganbantein (1), Gravitational Field (5) | same |
+| Quest skills shown in the trees | Energy Coat (Mage), Sight Blaster (Wizard) | same (`Type = Quest`) |
+
+The Zero lab gives the server and the client copy these trees; the skills keep
+their Renewal effects.
 
 ## Unknown on Zero (to confirm)
 
 - Cast time formula and DEX/INT reduction.
 - Safety Wall hits, durability pool and duration.
-- Whether High Wizard exists at the level 80 cap.
+- Effects of the former High Wizard skills on a Zero Wizard.
 - Vitata Card heal level and SP cost.
 
 The client's own skill descriptions (in the GRF's Lua files) are the planned
