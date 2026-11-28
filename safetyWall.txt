@@ -1,0 +1,26 @@
+# safetyWall settings (OpenKore config syntax). The plugin only acts while a
+# monster listed below is within `distance` cells; OpenKore does the fighting.
+
+# kite: walk along the map's walls away from the monster.
+# around: circle the monster on the cells next to it.
+pattern kite
+
+# water: stand only on water cells (for Water Ball). Leave empty for any cell.
+footing
+
+# A listed monster this close (in cells) brings the walls up.
+distance 2
+
+# Leave a wall for a new one when it has this many seconds left.
+secondsBeforeExpiry 4
+
+# Safety Wall level to cast; empty uses the learned level.
+level
+
+# One block per monster ID. hits: attacks a wall takes before a new wall goes
+# on the next cell and the character moves onto it. Without hits every attack
+# counts as a hit, and the move comes two hits before the wall would break
+# (level + 1 hits).
+monster 3975 {
+	hits
+}

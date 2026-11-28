@@ -1,73 +1,54 @@
 # Architecture
 
-Status: the Golden Thief Bug fight runs end to end. Trackers, the planner and
-the action classes below are still the target design; today one tactic
-decides from a plain snapshot.
-
-## Decision loop (built)
+## Loop
 
 ```
- AI_pre (every 0.15 s) ──> Adapter::Kore->busy? ──yes──> wait
-                                   │ no
-                                   v
-                 Adapter::Kore->snapshot ──> Tactic::SafetyWalls->decide ──> Adapter::Kore->execute
-                                                                                   │
- hooks: monster_disappeared (boss died), packet_skillfail (Water Ball on a dry cell)
+ AI_pre (every 0.15 s)
+   Ledger->sync(my walls)                 # first-seen time per wall
+   nearest listed monster within reach? ── no ──> nothing (OpenKore acts)
+   Kore->busy? (cast, volley, walk, attack motion, own wall pending) ── yes ──> wait
+   Planner->decide(state) ──> wall on a cell | step onto a wall | nothing
+   Kore queues it above OpenKore's own tasks
+
+ packet_attack, packet/skill_use (target = me) ──> Ledger->attacked(my cell, damage)
+ packet_skillfail (Water Ball, cause 0) ──> Kore remembers the cell as dry
 ```
 
-- The snapshot is a plain hash (cells, HP/SP, skills, my ground units), so
-  the tactic and the geometry are tested without OpenKore.
-- `busy` keeps requests from being sent while the server would drop them:
-  during a cast, while a skill task waits for its confirmation, while the
-  character walks, while Water Ball balls still fire, and during the
-  caster's attack motion after a cast.
+OpenKore keeps attacking, chasing and healing. A wall or a step queued on top
+of its tasks runs first; OpenKore's own skill resumes after it.
 
 ## Packages
 
-| Package | Responsibility | Depends on OpenKore? |
+| Package | Responsibility | Reads OpenKore? |
 |---|---|---|
-| `MvpTactician::Plugin` | Composition root: commands, hooks, pacing, fight summary | Yes |
-| `MvpTactician::Adapter::Kore` | Snapshot of the game, `busy` check, AI tasks for actions, dry-cell memory | Yes |
-| `MvpTactician::Tactic::SafetyWalls` | One decision per tick for a melee boss fought from Safety Walls (`kite` or `around`) | No |
-| `MvpTactician::Geometry` | Chebyshev distance, wall cells, nearest and best neighbor cells | No |
-| `MvpTactician::Model::RunningAverage` | Bounded mean for the planned trackers | No |
+| `safetyWall.pl` | Entry point: builds and registers the plugin | Yes |
+| `SafetyWall::Plugin` | Reads `safetyWall.txt`, registers hooks, runs the loop | Yes |
+| `SafetyWall::Kore` | OpenKore reads and actions: walls, monsters, footing, `busy`, cast and move | Yes |
+| `SafetyWall::Ledger` | Age of each wall and the attacks it took | No |
+| `SafetyWall::Planner` | Next wall or step for a pattern | No |
+| `SafetyWall::Geometry` | Chebyshev distance, wall cells, nearest and best neighbor cells | No |
 
-Planned, not built: `Tracker::*` (cast profile, threat profile, wall
-durability), `Model::FightState`, `Planner`, `Action::*`, `Executor`.
+## Planner rules
 
-## Tactic::SafetyWalls
+1. No listed monster within `distance`: nothing.
+2. On a current wall that is not spent and has footing: nothing.
+3. A new wall next to me (not spent, not under the monster, with footing): step onto it.
+4. On a spent wall (or one without footing): cast a new wall on the pattern's next cell.
+5. No wall under me: a wall here, or first a walk to the nearest cell with footing.
 
-Priority, first match wins:
-
-1. Not on a live wall (or on one over a cell without footing): step onto a
-   spare wall, or wall a cell with footing, or walk to one, or wall under me.
-2. Boss within 2 cells and no spare: pre-place the spare wall.
-3. Boss within 2 cells and outside my Quagmire: Quagmire under me.
-4. Eggs within Lord of Vermilion's splash of the boss: Lord of Vermilion on the boss.
-5. Water Ball on the boss, only from a water cell.
-
-| Pattern | Standing cells | Next wall |
-|---|---|---|
-| `kite` | Water cells touching the map's walls | Neighbor wall cell farthest from the boss |
-| `around` | Any water cell | Neighbor cell next to the boss |
-
-A wall counts as gone 4 s before its 50 s run out, which covers a Water Ball
-volley (the caster cannot walk until it ends).
+`busy` waits only for the server's lock: during a cast, while Water Ball balls
+fire, during the attack motion after a cast, while walking, and while my own
+wall request is pending. Waiting for OpenKore's queue instead left no room: its
+attack requests the next skill as soon as the last one ends.
 
 ## OpenKore integration points
 
 | Need | OpenKore source |
 |---|---|
-| My ground units (Safety Wall 0x7E, Quagmire 0x8E, Water Ball 0x86) | `%spells` (`type`, `sourceID`, `pos`) |
-| Boss death vs out of sight | `monster_disappeared` hook, `$monster->{dead}` |
-| Skill refused | `packet_skillfail` hook (`skillID`, `cause`) |
+| My ground units (Safety Wall 0x7E, Water Ball 0x86) and their level | `%spells` (`type`, `sourceID`, `pos`, `lvl`) |
+| Attacks on me | `packet_attack` (`targetID`, `dmg`), `packet/skill_use` (`targetID`, `damage`) |
+| Water Ball refused | `packet_skillfail` (`skillID`, `cause`) |
 | Walk still running | `Utils::actorFinishedMovement` |
-| Attack motion | `$char->{attack_delay}` (ms) and `$char->{last_skill_time}` |
-| Queue a skill | `AI::ai_skillUse` (target ID, or x and y for ground skills) |
-| Move one cell | `$char->move` |
-
-## Why not change OpenKore's attack AI
-
-The decision logic is specific to this playstyle and to Zero. Keeping it in a
-plugin leaves OpenKore untouched and lets the plugin take over only while
-fighting a configured MVP.
+| Attack motion | `$char->{attack_delay}` (ms), `$char->{last_skill_time}` |
+| Settings | `FileParsers::parseConfigFile` on `safetyWall.txt` |
+| Queue a ground skill or a step | `AI::ai_skillUse` (x, y), `$char->move` |

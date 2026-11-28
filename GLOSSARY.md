@@ -2,16 +2,12 @@
 
 | Term | Meaning |
 |---|---|
-| **MVP** | A boss monster. Here: Ancient Golden Thief Bug, Fallen Orc Hero and Maya. |
-| **Memorial Dungeon** | An instanced dungeon with its own boss and rules. |
-| **Safety Wall** (`MG_SAFETYWALL`) | Ground skill that blocks melee physical hits for whoever stands on its cell, until its hit or durability budget runs out or it expires. |
-| **Energy Coat** (`MG_ENERGYCOAT`) | Self buff that reduces damage taken by spending SP. |
-| **Block budget** | How many more hits the current Safety Wall is expected to absorb. |
-| **Safe window** | Expected time, in seconds, before the character takes an unblocked melee hit while standing still. |
-| **Cast profile** | What the plugin has learned about one skill and level: observed cast duration and after-cast delay. |
-| **Threat profile** | What the plugin has learned about one MVP: swing interval, hit rate and damage per hit. |
-| **Action** | One tactical option (Meteor Storm, heal, rebuff, place Safety Wall, reposition, escape) with a duration, a value and preconditions. |
-| **Planner** | Chooses the best action that fits in the safe window. Decides only. |
-| **Executor** | Turns the chosen action into OpenKore AI tasks. Acts only. |
-| **Observer mode** | The plugin computes and prints decisions without acting. |
-| **Act mode** | The plugin acts on its decisions. |
+| **Safety Wall** (`MG_SAFETYWALL`) | Ground skill that blocks melee physical hits for whoever stands on its cell, until its hits (level + 1) or, in Renewal, its damage pool run out, or it expires (5 s × level). |
+| **Listed monster** | A monster whose ID is in `safetyWall.txt`; the plugin acts only while one is within `distance`. |
+| **Current wall** | My Safety Wall on the character's cell. |
+| **New wall** | The next wall, cast on a neighboring cell before the current one gives out. |
+| **Spent wall** | A wall that has taken its `hits` or has `secondsBeforeExpiry` left. |
+| **Pattern** | Where new walls go: `kite` (onto and along the map's walls, away from the monster) or `around` (next to the monster). |
+| **Footing** | The condition a standing cell must meet: any walkable cell, or a water cell for Water Ball. |
+| **Ledger** | Each wall's age and the attacks it has taken. |
+| **Planner** | Decides the next wall or step from plain cells. Decides only. |

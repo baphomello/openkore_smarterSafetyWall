@@ -1,8 +1,8 @@
-package MvpTactician::Geometry;
+package SafetyWall::Geometry;
 
-# Cell arithmetic on plain {x, y} hashes. RO ranges and splash areas are
-# square, so distances are Chebyshev distances. Walkable and footing tests
-# are coderefs taking (x, y), so the module never touches a real map.
+# Cell arithmetic on plain {x, y} hashes. RO ranges are square, so distances
+# are Chebyshev distances. Walkable and footing tests are coderefs taking
+# (x, y), so the module never touches a real map.
 
 use strict;
 use warnings;
@@ -19,7 +19,7 @@ sub cellDistance {
 	return $dx > $dy ? $dx : $dy;
 }
 
-# A cell the character may stand on that touches an unwalkable one: the boss
+# A cell the character may stand on that touches an unwalkable one: a monster
 # can only reach it from the open side.
 sub isWallCell {
 	my ($x, $y, $walkable, $footing) = @_;

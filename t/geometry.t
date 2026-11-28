@@ -5,7 +5,7 @@ use FindBin;
 use lib "$FindBin::Bin/..";
 
 use Test::More;
-use MvpTactician::Geometry qw(cellDistance isWallCell nearestCell bestNeighbor);
+use SafetyWall::Geometry qw(cellDistance isWallCell nearestCell bestNeighbor);
 
 my @MAP = (
 	'#########',

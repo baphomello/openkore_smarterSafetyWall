@@ -1,73 +1,104 @@
-# openkore-mvpTactician
+# openkore-safetyWall
 
-An [OpenKore](https://github.com/OpenKore/openkore) plugin that makes Wizard
-characters fight MVPs the way a careful player does: stand on Safety Wall,
-keep Energy Coat up, and spend each safe window on the action that fits in
-it — Meteor Storm, a Vitata Card heal, a rebuff, or the next Safety Wall.
+An [OpenKore](https://github.com/OpenKore/openkore) plugin that keeps a Mage
+or Wizard on Safety Walls while fighting a strong melee monster: a boss, a
+miniboss or anything that hits hard. OpenKore still does the fighting
+(attacks, skills, chasing, healing); the plugin only adds what OpenKore does
+not do by itself:
 
-The target is a local, offline **Ragnarok Zero Global** setup (base level
-cap 80) and its Memorial Dungeons: Prontera Culvert (Ancient Golden Thief
-Bug), Orc's Memory (Fallen Orc Hero) and Ant Hell 1F (Maya).
-
-> **Status: pre-alpha.** The Golden Thief Bug fight (Prontera Culvert) runs:
-> Safety Walls, Quagmire, Lord of Vermilion on the eggs and Water Ball. The
-> other memorials and the safe-window planner are still to do. See the
-> [roadmap](docs/roadmap.md).
-
-## How it decides
-
-Formulas differ between Zero, Renewal and pre-Renewal, so the plugin does not
-rely on them. It learns from what the server sends during the fight:
-
-| It needs | It learns it from |
-|---|---|
-| How long my next cast takes | The cast time the server reports for my previous casts |
-| How often the MVP swings and how often it hits | The MVP's attacks and misses |
-| How much the Safety Wall still absorbs | Blocked hits and the MVP's average damage |
-
-From those it estimates the **safe window**: how long the character can keep
-casting before the Safety Wall breaks. It then picks the most valuable action
-that fits. See [architecture](docs/architecture.md) and
-[mechanics](docs/mechanics.md).
-
-## Requirements
-
-- OpenKore `master` (Perl 5.12 or later; Windows, Linux or macOS).
-- No extra CPAN modules.
+- puts a Safety Wall under the character when a listed monster comes close;
+- counts the attacks each wall takes;
+- before the wall gives out (too many attacks, or about to expire) casts the
+  next wall on the path and steps onto it while the old one still holds;
+- picks that path by pattern: along the map's walls (`kite`) or around the
+  monster (`around`);
+- optionally stands only on water cells, for Water Ball, and remembers cells
+  the server refused Water Ball on.
 
 ## Install
 
-Clone this repository into OpenKore's `plugins` folder under the plugin name:
+Clone into OpenKore's `plugins` folder:
 
 ```sh
 cd openkore/plugins
-git clone git@github.com:baphomello/openkore-mvpTactician.git mvpTactician
+git clone https://github.com/baphomello/openkore-safetyWall.git safetyWall
 ```
 
-OpenKore loads `plugins/mvpTactician/mvpTactician.pl` at startup. With
-`loadPlugins 2`, add `mvpTactician` to `loadPlugins_list` in `control/sys.txt`.
+OpenKore loads `plugins/safetyWall/safetyWall.pl` at startup. With
+`loadPlugins 2`, add `safetyWall` to `loadPlugins_list` in `control/sys.txt`.
 
-## Usage
+## Settings
 
-| Command | Effect |
-|---|---|
-| `mvpt start` | Fights the Golden Thief Bug until it dies or the character does |
-| `mvpt observe` | Logs each decision it would take, without acting |
-| `mvpt stop` | Stops and prints the fight summary |
-| `mvpt status` | Shows the mode and the summary so far |
+`safetyWall.txt` in the plugin folder, in OpenKore's config syntax:
 
-| Config key (`config.txt`) | Values | Default |
+```
+pattern kite
+footing water
+distance 2
+secondsBeforeExpiry 4
+level
+
+monster 3975 {
+	hits 9
+}
+```
+
+| Key | Meaning | Default |
 |---|---|---|
-| `mvpt_pattern` | `kite`: walk along the map's walls away from the boss. `around`: circle the boss on the cells next to it | `kite` |
+| `pattern` | `kite`: the next wall goes on a cell touching a map wall when there is one, the farthest from the monster. `around`: on a cell next to the monster, so the fight stays in place | `kite` |
+| `footing` | `water`: stand only on water cells. Empty: any walkable cell | any |
+| `distance` | A listed monster this close (cells) brings the walls up | 2 |
+| `secondsBeforeExpiry` | Move to a new wall when the current one has this many seconds left | 4 |
+| `level` | Safety Wall level | learned level |
+| `monster <ID> { hits N }` | The plugin acts only against these monster IDs. `hits`: attacks a wall takes before the next wall and the move | every attack counts as a hit: level + 1 − 2 (9 at level 10) |
 
-Change it at runtime with `conf -f mvpt_pattern around` (`-f` adds the key
-when `config.txt` does not have it), then `mvpt start`. The character needs
-Blue Gemstones for Safety Wall.
+The server does not say when a wall blocks a hit: a blocked hit and a dodge
+look the same. So `hits` counts every attack received on the wall; raise it
+for a monster that misses a lot.
+
+The wall needs a Blue Gemstone and its SP; without them the plugin still
+steps onto walls already up, but casts none.
+
+## What stays with OpenKore
+
+Use the usual OpenKore settings for the rest, for example:
+
+```
+attackAuto 2
+attackSkillSlot WZ_WATERBALL {
+	lvl 5
+	dist 8
+	maxDist 9
+}
+attackSkillSlot WZ_QUAGMIRE {
+	lvl 5
+	dist 8
+	maxDist 9
+	target_whenNotGround Quagmire
+}
+```
+
+Without `dist`, OpenKore walks to melee range to cast. Instance mechanics
+(for example Lord of Vermilion on a boss while its eggs are around) fit
+[eventMacro](https://github.com/OpenKore/openkore/tree/master/plugins/eventMacro):
+
+```
+automacro bossEggs {
+	MobNear /^Ancient Golden Thief Bu/
+	MobNearDist /^Ancient Thief Bug Egg/ <= 12
+	CurrentSP >= 100
+	exclusive 1
+	timeout 3
+	call {
+		do sl WZ_VERMILION &arg("$.MobNearLastPos", 1) &arg("$.MobNearLastPos", 2) 10
+	}
+}
+```
 
 ## Development
 
-- Conventions for people and coding agents: [AGENTS.md](AGENTS.md)
-- Vocabulary: [GLOSSARY.md](GLOSSARY.md)
+- Conventions: [AGENTS.md](AGENTS.md); vocabulary: [GLOSSARY.md](GLOSSARY.md)
+- Design: [docs/architecture.md](docs/architecture.md); facts and sources: [docs/mechanics.md](docs/mechanics.md)
 - Tests: `prove -I. t` (or `perl t/<file>.t`) with OpenKore's Perl
 
 ## License
