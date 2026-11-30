@@ -47,6 +47,11 @@ when protection is running low and a suitable replacement is already up.
 See [how the budget is estimated](mechanics.md#how-the-plugin-estimates-protection)
 when tuning `hits`.
 
+If a wall or protective step is unavailable, OpenKore resumes its own
+combat decisions. Rejected or overdue requests have a short retry delay.
+An explicit `holdAnchor` or `wallDistance` still applies to the plugin's
+placement decisions.
+
 ## Placement examples
 
 These IDs and coordinates illustrate the syntax. Use the monster IDs and
@@ -111,7 +116,10 @@ attackSkillSlot WZ_WATERBALL {
 Keep the monster ID consistent with its wall profile. For a skill with a
 long cast or volley, add its handle to `guard` in `smarterSafetyWall.txt`. The
 coverage check applies to OpenKore's `attackSkillSlot`, `attackComboSlot`,
-and `useSelf_skill` blocks during an engagement.
+and `useSelf_skill` blocks during an engagement when the plugin can provide
+protection. OpenKore can choose unguarded self skills during a defensive
+step. An already sent skill keeps its place in the queue until OpenKore
+processes its result.
 
 ### eventMacro integration
 
@@ -120,3 +128,5 @@ as a condition. The variable estimates wall coverage using Lord of
 Vermilion's measured cast lock. Choose macro actions and encounter
 objectives in your own
 [eventMacro configuration](https://github.com/OpenKore/openkore/tree/master/plugins/eventMacro).
+The condition is evaluated when the macro checks it. The `sl` command
+schedules a separate task, so coverage can change before the cast starts.

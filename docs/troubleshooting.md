@@ -12,6 +12,14 @@
 - Run `ml` with the monster visible and compare its `ID` against the
   profile. Check that the monster is within `distance`.
 
+## The plugin says protection is unavailable
+
+OpenKore can continue with its own routes and skills. Check the Safety Wall
+level, SP and Blue Gemstones, then confirm that the current position or a
+nearby cell satisfies your profile. An explicit `holdAnchor` must be on the
+encounter map and meet any `wallDistance` and footing requirements. The
+plugin pauses briefly before retrying a rejected or overdue request.
+
 ## The first wall never appears
 
 Confirm the character has learned Safety Wall, has enough SP and Blue

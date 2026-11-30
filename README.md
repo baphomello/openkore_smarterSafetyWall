@@ -52,6 +52,7 @@ If you have an existing `safetyWall` installation, see the
 | [Mechanics](docs/mechanics.md) | The protection model, sources, and the limits of packet-based estimates |
 | [Glossary](GLOSSARY.md) | Terms for protection, movement, and skill timing |
 | [Architecture](docs/architecture.md) | Module responsibilities, the planning loop, and OpenKore integration |
+| [Development plan](docs/roadmap.md) | Validation status and planned improvements |
 | [Contributing](AGENTS.md) | Code conventions and how to run the tests |
 
 ## License

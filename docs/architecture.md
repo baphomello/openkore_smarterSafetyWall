@@ -11,24 +11,32 @@
 | [Plugin](../SafetyWall/Plugin.pm) | Registers hooks, runs the loop, and applies OpenKore's route and skill checks. |
 | [Settings](../SafetyWall/Settings.pm) | Parses settings, validates profile values, and builds a planner per configuration. |
 | [Kore](../SafetyWall/Kore.pm) and [Threats](../SafetyWall/Kore/Threats.pm) | Adapt OpenKore actor, map, packet, and AI data and queue wall casts and steps. |
-| [Encounter](../SafetyWall/Encounter.pm) | Builds the current planning state and keeps the selected hold strip attached to its target and map. |
+| [SkillEvents](../SafetyWall/Kore/SkillEvents.pm) and [CastLock](../SafetyWall/Kore/CastLock.pm) | Read the character's casting and action animation from server packets. |
+| [Encounter](../SafetyWall/Encounter.pm) | Builds the current planning state. |
+| [HoldState](../SafetyWall/HoldState.pm) | Retains the selected strip for the same actor and map across gaps in visibility. |
 | [Ledger](../SafetyWall/Ledger.pm) and [Timing](../SafetyWall/Timing.pm) | Record wall ages, attacks received, attack rate, and skill lock samples. |
+| [Transition](../SafetyWall/Transition.pm) | Wait for a requested wall or step to finish and give OpenKore time to act after a failed request. |
 | [Planner](../SafetyWall/Planner.pm) | Returns the next action and answers whether a wall is ready or covers a skill lock. |
 | [Placement](../SafetyWall/Planner/Placement.pm), [Hold](../SafetyWall/Planner/Hold.pm), and [Budget](../SafetyWall/Planner/Budget.pm) | Supply cell selection, strip rules, and protection estimates to the planner. |
 | [Geometry](../SafetyWall/Geometry.pm) | Provides distances, wall shapes, and candidate search. |
 
 ## Decision loop
 
-1. `AI_pre` checks pending OpenKore tasks. During an engagement, the plugin
-   can prevent an attack approach from walking off a wall or remove a
-   pending cast that would exceed its protection.
+1. During an engagement, the plugin may stop an attack route while it has
+   usable protection or an achievable defensive action. When protection is
+   unavailable, OpenKore can continue with that route and choose its skills.
 2. The encounter samples the current skill lock and synchronizes its ledger
-   with the character's confirmed Safety Wall units. It selects the listed
-   monster and builds the state for its profile.
+   with the character's confirmed Safety Wall units. It prioritizes an
+   engaged monster the plugin can protect against, then applies hold
+   continuity and distance to select the profile.
 3. For `hold`, the encounter selects a strip where needed. A retained strip
-   stays associated with that actor on that map. A map change clears it.
+   stays associated with that actor on that map for two seconds after the
+   last observation. Character death or a map change clears it immediately.
 4. Once the character is free, the planner returns a cast, a move, or no
    action. The adapter queues that action above OpenKore's ordinary tasks.
+5. The encounter waits for a server-confirmed wall or for the defensive
+   step to finish. A rejected or overdue request opens a short retry
+   window in which OpenKore is free to act without that protection.
 
 The planner works from coordinates, wall observations, attack estimates,
 and map predicates. It can be tested independently of packet decoding and
@@ -38,15 +46,18 @@ skill scheduling.
 
 | Hook or data | Purpose |
 | --- | --- |
-| `AI_pre`, `route_before_move` | Plan walls and check combat approaches and pending casts. |
-| `checkMonsterAutoAttack` | Allow a listed target to be picked when a wall is ready, or when a new one cannot be cast. |
-| `checkSelfCondition` | Check the character's position and wall coverage for OpenKore skill slots. |
+| `AI_pre`, `route_before_move` | Plan walls and pause attack approaches while the plugin can maintain protection. |
+| `checkMonsterAutoAttack` | Delay target selection while the plugin can prepare the first wall. |
+| `checkSelfCondition` | Check defensive steps, wall position, and coverage before OpenKore selects an attack or guarded skill slot. |
 | `packet_attack`, `packet/skill_use` | Record incoming attacks. Water Ball's own damage packets include the caster's action delay. |
-| `packet_skillfail` | Record a Water Ball cause-zero failure against the current standing cell. |
-| `Network::Receive::map_changed` | Clear the selected hold strip. |
+| `packet/skill_cast`, `packet_skilluse`, `packet_castCancelled` | Track the announced cast, matching completion and cancellation. Periodic ground damage can arrive during another cast. |
+| `packet_skillfail` | End a rejected wall request or record a Water Ball cause-zero failure against the current standing cell. |
+| `Network::Receive::map_changed` | Clear the selected hold strip and defensive transition. |
 | `%spells` | Read the character's wall and Water Ball units, including their positions and levels. |
 | `$SafetyWall::Plugin::wallCovers` | Publish the estimated Lord of Vermilion coverage for an eventMacro condition. |
 
 OpenKore retains its combat configuration. The adapter waits for the
-server's cast, volley, and movement state and for its own pending wall
-request. Normal combat tasks remain in OpenKore's queue.
+server's cast, volley, and movement state and lets OpenKore finish
+processing a skill that has already been sent. Coverage checks happen
+during slot selection and when an eventMacro evaluates the published
+condition. EventMacro's `sl` command uses its own task at execution time.

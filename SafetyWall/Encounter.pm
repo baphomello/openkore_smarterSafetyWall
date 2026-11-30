@@ -3,28 +3,38 @@ package SafetyWall::Encounter;
 use strict;
 use warnings;
 
+use SafetyWall::HoldState;
 use SafetyWall::Ledger;
 use SafetyWall::Timing;
+use SafetyWall::Transition;
+
+use constant UNAVAILABLE_NOTICE_INTERVAL => 5;
 
 sub new {
 	my ($class, $kore, $settings) = @_;
 	return bless {
-		kore     => $kore,
-		settings => $settings,
-		ledger   => SafetyWall::Ledger->new,
-		timing   => SafetyWall::Timing->new,
+		kore       => $kore,
+		settings   => $settings,
+		hold       => SafetyWall::HoldState->new,
+		ledger     => SafetyWall::Ledger->new,
+		timing     => SafetyWall::Timing->new,
+		transition => SafetyWall::Transition->new,
 	}, $class;
 }
 
 sub reset {
 	my ($self) = @_;
 	$self->{timing}->resetLock;
-	$self->clearHold;
+	$self->mapChanged;
 	return;
 }
 
-sub clearHold {
-	delete $_[0]{hold};
+sub mapChanged {
+	my ($self) = @_;
+	delete $self->{nextUnavailableNotice};
+	$self->{hold} = SafetyWall::HoldState->new;
+	$self->{kore}->castLock->reset;
+	$self->{transition} = SafetyWall::Transition->new;
 	return;
 }
 
@@ -55,65 +65,83 @@ sub recordAttack {
 }
 
 sub engagedNearby {
-	my ($self) = @_;
-	my $threat = $self->_nearestThreat;
-	return 0 unless $threat && $threat->{engaged};
-	return 1 if $threat->{distance} <= $self->{settings}{planner}->distance;
-	my $hold = $self->{hold};
-	return $hold && $hold->{id} eq $threat->{id} && $hold->{map} eq $self->{kore}->mapName ? 1 : 0;
+	my ($self, $state) = @_;
+	return 0 unless $state && $state->{engaged};
+	return $state->{threat}{distance} <= $state->{planner}->distance || @{ $state->{holdStrip} || [] } ? 1 : 0;
+}
+
+sub nextAction {
+	my ($self, $state, $now) = @_;
+	return undef if $self->pendingAction($state, $now) || $self->{transition}->coolingOff($now);
+	my $kore = $self->{kore};
+	my $level = $kore->wallLevel($self->{settings}{level});
+	$state->{canCast} = $kore->canCast($level);
+	my $action = $state->{planner}->decide($state) or return undef;
+	# An uncovered approach only helps if we can put up a wall after moving.
+	return undef if $action->{type} eq 'move' && !$state->{canCast}
+		&& !grep { $_->{x} == $action->{x} && $_->{y} == $action->{y} } @{ $state->{walls} };
+	$action->{level} = $level if $action->{type} eq 'wall';
+	return $action;
+}
+
+sub canProtect {
+	my ($self, $state, $now) = @_;
+	return 1 if $self->pendingAction($state, $now) || $state->{planner}->currentWallReady($state);
+	my $kore = $self->{kore};
+	return 0 if $kore->busy && !$kore->openkoreWalkOnTop;
+	return $self->nextAction($state, $now) ? 1 : 0;
+}
+
+# Called when the idle planner has returned no action.
+sub shouldReportUnavailable {
+	my ($self, $state, $now) = @_;
+	return 0 if $now < ($self->{nextUnavailableNotice} || 0);
+	return 0 unless $self->engagedNearby($state);
+	return 0 if $self->pendingAction($state, $now) || $state->{planner}->currentWallReady($state);
+	$self->{nextUnavailableNotice} = $now + UNAVAILABLE_NOTICE_INTERVAL;
+	return 1;
+}
+
+sub pendingAction {
+	my ($self, $state, $now) = @_;
+	return $self->{transition}->pending($state, $now);
+}
+
+sub actionRequested {
+	my ($self, $action, $state, $now) = @_;
+	$self->{transition}->start($action, $state, $now);
+	return;
+}
+
+sub wallRejected {
+	my ($self, $now) = @_;
+	$self->{transition}->rejectWall($now);
+	return;
 }
 
 sub _nearestThreat {
-	my ($self) = @_;
-	my $hold = $self->{hold};
-	my $preferred = $hold && $hold->{map} eq $self->{kore}->mapName ? $hold->{id} : undef;
+	my ($self, $now, $map) = @_;
+	my $preferred = $self->{hold}->preferred($map, $now);
 	return $self->{kore}->nearestMonster($self->{settings}{monsters}, $preferred, $self->{settings}{planner}->distance);
 }
 
 sub updateHold {
-	my ($self, $state) = @_;
-	my $selected;
-	delete $self->{hold} unless $state && $state->{holdStrip};
-	return unless $state && $state->{planner}->pattern eq 'hold';
-	unless ($state->{holdStrip}) {
-		return if $state->{threat}{distance} > $state->{planner}->distance;
-		my $strip = $state->{planner}->holdStrip($state);
-		return unless @$strip;
-		$self->{hold} = { id => $state->{threat}{id}, map => $state->{map}, cells => $strip,
-			starting => $state->{planner}->hasHoldAnchor ? 1 : 0 };
-		$state->{holdStrip} = $strip;
-		$selected = $strip;
-	}
-	my $hold = $self->{hold};
-	if ($hold->{starting}) {
-		my ($anchor) = @{ $hold->{cells} };
-		my $me = $state->{me};
-		if ($me->{x} == $anchor->{x} && $me->{y} == $anchor->{y} && !$self->{kore}->walking) {
-			$hold->{starting} = 0;
-			$state->{holdStrip} = $hold->{cells};
-		} else {
-			$state->{holdStrip} = [$anchor];
-		}
-	}
-	return $selected;
+	my ($self, $state, $now) = @_;
+	return $self->{hold}->update($state, $now);
 }
 
 sub state {
 	my ($self, $now, $threat) = @_;
 	my $kore = $self->{kore};
-	$threat ||= $self->_nearestThreat or return undef;
-	my $profile = $self->{settings}{monsters}{ $threat->{nameID} };
 	my $map = $kore->mapName;
-	my $hold = $self->{hold};
-	my $strip;
-	if ($hold && $hold->{id} eq $threat->{id} && $hold->{map} eq $map) {
-		$strip = $hold->{starting} ? [$hold->{cells}[0]] : $hold->{cells};
-	}
+	$threat ||= $self->_nearestThreat($now, $map) or return undef;
+	my $profile = $self->{settings}{monsters}{ $threat->{nameID} };
 	my $water = ($self->{settings}{waterOnly} || $profile->{planner}->prefersWater) ? $kore->water : undef;
 	return {
 		planner    => $profile->{planner},
-		holdStrip  => $strip,
+		holdStrip  => scalar $self->{hold}->cellsFor($map, $threat->{id}, $now),
 		me         => $kore->me,
+		walking    => $kore->walking,
 		threat     => $threat,
 		engaged    => $threat->{engaged},
 		map        => $map,

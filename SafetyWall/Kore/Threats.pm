@@ -25,13 +25,16 @@ sub monsterThreat {
 sub nearestMonster {
 	my ($self, $ids, $preferred, $limit) = @_;
 	my $me = $char->position;
-	my $best;
+	my ($best, $bestPriority);
 	for my $monster (@{ $monstersList->getItems }) {
 		next unless $ids->{ $monster->{nameID} };
 		my $threat = $self->monsterThreat($monster, $me) or next;
-		return $threat if defined $preferred && $preferred eq $threat->{id}
-			&& ($threat->{engaged} || $threat->{distance} <= $limit);
-		$best = $threat if !$best || $threat->{distance} < $best->{distance};
+		my $inRange = $threat->{distance} <= $limit;
+		my $held = defined $preferred && $preferred eq $threat->{id} && ($inRange || $threat->{engaged});
+		my $priority = 2 * ($threat->{engaged} && ($inRange || $held) ? 1 : 0) + ($held ? 1 : 0);
+		if (!$best || $priority > $bestPriority || ($priority == $bestPriority && $threat->{distance} < $best->{distance})) {
+			($best, $bestPriority) = ($threat, $priority);
+		}
 	}
 	return $best;
 }

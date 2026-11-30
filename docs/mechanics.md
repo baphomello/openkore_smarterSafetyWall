@@ -36,6 +36,11 @@ based on these observations.
 - A guarded skill reserves its measured lock as well as time for movement
   and any cast needed to prepare a replacement. Available walls and the
   estimated attack rate can change whether a cast fits.
+- The adapter tracks an announced cast until matching completion,
+  cancellation or elapsed cast time. A ground cast stays active while
+  periodic hits from an older field arrive. For the Renewal action animation,
+  it uses the reported attack motion plus the 100 ms minimum motion at
+  190 ASPD alongside the server's post-delay status.
 
 ## Water Ball
 
@@ -63,3 +68,5 @@ and [volley timing](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27
 | Hold | At least 3 cells for a normal strip, up to 5 by default. The hold cast check allows 1 second for recovery. |
 | Wall hug | At least 3 cells in the wall segment. The length score stops increasing at 60 cells. |
 | Update interval | The main placement decision runs at most once every 0.15 seconds. |
+| Confirmation window | A requested wall gets its estimated cast duration plus 2 seconds. A defensive step gets the estimated 1.5-second step plus 2 seconds. |
+| Retry delay | After a rejected or overdue request, wait 3 seconds before trying another defensive action. |

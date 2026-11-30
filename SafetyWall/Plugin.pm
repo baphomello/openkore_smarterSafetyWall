@@ -9,6 +9,7 @@ use Plugins;
 
 use SafetyWall::Encounter;
 use SafetyWall::Kore;
+use SafetyWall::Kore::SkillEvents qw(skillHooks);
 use SafetyWall::Settings;
 
 use constant DECISION_INTERVAL => 0.15;
@@ -43,15 +44,10 @@ sub load {
 		['AI_pre', sub { $self->_onAI }],
 		['route_before_move', sub { $self->_onRouteStep($_[1]) }],
 		['packet_attack', sub { $self->_onAttack(@{ $_[1] }{qw(sourceID targetID dmg)}) }],
-		['packet/skill_use', sub {
-			my $packet = $_[1];
-			$self->{kore}->noteSkillDamage($packet);
-			$self->_onAttack(@$packet{qw(sourceID targetID damage)}, 1);
-		}],
-		['packet_skillfail', sub { $self->_onSkillFailed($_[1]) }],
+		skillHooks($self->{kore}, $self->{name}, sub { $self->_onAttack(@_) }, sub { $encounter->wallRejected(time) }),
 		['checkMonsterAutoAttack', sub { $self->_onAutoAttackCheck($_[1]) }],
 		['checkSelfCondition', sub { $self->_onSelfConditionCheck($_[1]) }],
-		['Network::Receive::map_changed', sub { $encounter->clearHold }],
+		['Network::Receive::map_changed', sub { $encounter->mapChanged }],
 	);
 	return;
 }
@@ -70,13 +66,6 @@ sub _onAttack {
 	return;
 }
 
-sub _onSkillFailed {
-	my ($self, $args) = @_;
-	my $cell = $self->{kore}->noteSkillFailed($args->{skillID}, $args->{cause}) or return;
-	message sprintf("[%s] (%d, %d) is not water for the server; walls avoid it now\n", $self->{name}, $cell->{x}, $cell->{y}), 'info';
-	return;
-}
-
 # Wait to initiate an attack if a wall can still be prepared.
 sub _onAutoAttackCheck {
 	my ($self, $args) = @_;
@@ -85,9 +74,13 @@ sub _onAutoAttackCheck {
 	return unless $self->{settings}{monsters}{ $monster->{nameID} } && $kore->inGame;
 	my $threat = $kore->monsterThreat($monster) or return;
 	return if $threat->{distance} > $self->{settings}{planner}->distance;
-	my $state = $self->{encounter}->state(time, $threat) or return;
+	my $now = time;
+	my $state = $self->{encounter}->state($now, $threat) or return;
 	return if $state->{planner}->wallsReady($state);
-	return unless $kore->canCast($kore->wallLevel($self->{settings}{level}));
+	if ($state->{planner}->pattern eq 'hold' && !$state->{holdStrip} && !$state->{engaged}) {
+		$state->{holdStrip} = $state->{planner}->holdStrip($state);
+	}
+	return unless $self->{encounter}->canProtect($state, $now);
 	$args->{return} = 0;
 	return;
 }
@@ -96,15 +89,24 @@ sub _onAutoAttackCheck {
 sub _onSelfConditionCheck {
 	my ($self, $args) = @_;
 	my $prefix = $args->{prefix} || '';
-	return unless $prefix =~ /^(?:attackSkillSlot|attackComboSlot|useSelf_skill)_\d+$/ && $self->{kore}->inGame;
-	my $state = $self->{encounter}->state(time) or return;
-	if ($self->{kore}->walking || ($prefix !~ /^useSelf/ && $state->{engaged} && !$self->_onMyWall)) {
+	my ($slot) = $prefix =~ /^(attackSkillSlot|attackComboSlot|useSelf_skill)_\d+$/;
+	my $kore = $self->{kore};
+	return unless $slot && $kore->inGame;
+	my $attack = $slot ne 'useSelf_skill';
+	my $skill = $kore->configuredSkill($prefix) or return;
+	my $guarded = $self->{settings}{guard}{$skill};
+	return unless $attack || $guarded;
+	my $encounter = $self->{encounter};
+	my $now = time;
+	my $state = $encounter->state($now);
+	return unless $encounter->engagedNearby($state) && $encounter->canProtect($state, $now);
+	my $pending = $encounter->pendingAction($state, $now);
+	if (($pending && $pending eq 'move') || ($attack && !$self->_onMyWall)) {
 		$args->{return} = 0;
 		return;
 	}
-	my $skill = $self->{kore}->configuredSkill($prefix);
-	return unless $self->{settings}{guard}{$skill} && $state->{engaged};
-	$args->{return} = 0 unless $state->{planner}->covers($state, $self->{encounter}->lockSeconds($skill));
+	return unless $guarded;
+	$args->{return} = 0 unless $state->{planner}->covers($state, $encounter->lockSeconds($skill));
 	return;
 }
 
@@ -115,27 +117,31 @@ sub _onAI {
 		$encounter->reset;
 		return;
 	}
-	$self->_holdPosition;
+	$self->_stopAttackRoute;
 	return if time - $self->{lastTick} < DECISION_INTERVAL;
 	$self->{lastTick} = time;
 
 	my $now = time;
 	$encounter->sync($now);
 	my $state = $encounter->state($now);
-	if (my $strip = $encounter->updateHold($state)) {
+	if (my $strip = $encounter->updateHold($state, $now)) {
 		message sprintf("[%s] hold strip %s\n", $self->{name},
 			join(' ', map { "($_->{x}, $_->{y})" } @$strip)), 'info';
 	}
 	$wallCovers = !$state || ($self->_standingStill && $state->{planner}->covers($state, $encounter->lockSeconds('WZ_VERMILION'))) ? 1 : 0;
 	return if !$state || $kore->busy;
 
-	my $level = $kore->wallLevel($self->{settings}{level});
-	$state->{canCast} = $kore->canCast($level);
-	my $action = $state->{planner}->decide($state) or return;
+	my $action = $encounter->nextAction($state, $now);
+	unless ($action) {
+		message "[$self->{name}] Protection unavailable. Yielding to OpenKore.\n", 'info'
+			if $encounter->shouldReportUnavailable($state, $now);
+		return;
+	}
 
+	$encounter->actionRequested($action, $state, $now);
 	message sprintf("[%s] %s at (%d, %d): %s\n", $self->{name}, $action->{type}, $action->{x}, $action->{y}, $action->{reason}), 'info';
 	if ($action->{type} eq 'wall') {
-		$kore->castWall($level, $action);
+		$kore->castWall($action->{level}, $action);
 	} else {
 		$wallCovers = 0;
 		$kore->move($action);
@@ -145,23 +151,21 @@ sub _onAI {
 
 sub _onRouteStep {
 	my ($self, $args) = @_;
-	return unless $self->{kore}->isOpenkoreWalk($args->{args}) && $self->{encounter}->engagedNearby;
+	return unless $self->{kore}->inGame && $self->{kore}->isOpenkoreWalk($args->{args});
+	my $now = time;
+	my $state = $self->{encounter}->state($now);
+	return unless $self->{encounter}->engagedNearby($state) && $self->{encounter}->canProtect($state, $now);
 	$args->{return} = 1;
 	return;
 }
 
-sub _holdPosition {
+sub _stopAttackRoute {
 	my ($self) = @_;
 	my $kore = $self->{kore};
-	return unless $self->{encounter}->engagedNearby;
-	if ($kore->openkoreWalkOnTop) {
-		$kore->dropTopTask;
-		return;
-	}
-	my $skill = $kore->pendingSkill or return;
-	return if $skill eq 'MG_SAFETYWALL' || $skill eq 'AL_HEAL';
-	my $state = $self->{encounter}->state(time) or return;
-	return if $self->_standingStill && $state->{planner}->covers($state, $self->{encounter}->lockSeconds($skill));
+	return unless $kore->openkoreWalkOnTop;
+	my $now = time;
+	my $state = $self->{encounter}->state($now);
+	return unless $self->{encounter}->engagedNearby($state) && $self->{encounter}->canProtect($state, $now);
 	$kore->dropTopTask;
 	return;
 }

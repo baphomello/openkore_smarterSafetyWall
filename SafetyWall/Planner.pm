@@ -65,12 +65,16 @@ sub covers {
 	return $self->{budget}->covers($wall, $state, $seconds, $replacement);
 }
 
-sub wallsReady {
+sub currentWallReady {
 	my ($self, $state) = @_;
 	my $placement = $self->{placement};
 	my $current = $placement->currentWall($state);
-	return 1 if $current && !$self->{budget}->spentReason($current, $state) && $placement->canStand($state, $current);
-	return $placement->ready($state, SEARCH_RANGE) ? 1 : 0;
+	return $current && !$self->{budget}->spentReason($current, $state) && $placement->canStand($state, $current) ? 1 : 0;
+}
+
+sub wallsReady {
+	my ($self, $state) = @_;
+	return $self->currentWallReady($state) || $self->{placement}->ready($state, SEARCH_RANGE) ? 1 : 0;
 }
 
 # Placement changes only after the current wall reaches its replacement window.

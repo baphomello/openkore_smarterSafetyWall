@@ -10,6 +10,7 @@ use Globals qw($char $accountID $field $monstersList %config %spells);
 use Skill;
 use Utils ();
 
+use SafetyWall::Kore::CastLock;
 use SafetyWall::Kore::Threats qw(monsterThreat nearestMonster monsterNameID);
 
 use constant {
@@ -20,8 +21,10 @@ use constant {
 
 sub new {
 	my ($class) = @_;
-	return bless { dry => {} }, $class;
+	return bless { dry => {}, castLock => SafetyWall::Kore::CastLock->new }, $class;
 }
+
+sub castLock { return $_[0]{castLock} }
 
 sub inGame {
 	return $char && $field && $monstersList && !$char->{dead} ? 1 : 0;
@@ -31,13 +34,14 @@ sub inGame {
 # The server's movement and cast state can outlast their queued tasks.
 sub busy {
 	my ($self) = @_;
-	return 1 if $char->{casting};
+	return 1 if $self->lockingSkill;
+	my $action = AI::action();
+	return 1 if $action eq 'skill_use' && (AI::args() || {})->{skill_used};
 	for my $i (0 .. $#Globals::ai_seq) {
 		return 1 if $Globals::ai_seq[$i] eq 'skill_use' && ($Globals::ai_seq_args[$i]{skillHandle} || '') eq 'MG_SAFETYWALL';
 	}
-	return 1 if grep { AI::action() eq $_ } qw(move route);
+	return 1 if $action eq 'move' || $action eq 'route';
 	return 1 unless Utils::actorFinishedMovement($char);
-	return 1 if $self->_waterBallActive;
 	return 0;
 }
 
@@ -54,15 +58,6 @@ sub isOpenkoreWalk {
 	return $task && ($task->{attackID} || $task->{runFromTarget}) ? 1 : 0;
 }
 
-# The skill a task on the AI queue's top is about to cast, before the cast
-# starts: an eventMacro command (Lord of Vermilion) waits a moment after its
-# condition held.
-sub pendingSkill {
-	return undef if $char->{casting} || AI::action() ne 'skill_use';
-	my $task = AI::args() or return undef;
-	return $task->{skillHandle};
-}
-
 sub dropTopTask {
 	AI::dequeue();
 	return;
@@ -77,8 +72,8 @@ sub walkQueued {
 # while its balls still fire.
 sub lockingSkill {
 	my ($self) = @_;
-	my $casting = $char->{casting};
-	return $casting->{skill}->getHandle if $casting && $casting->{skill};
+	my $skill = $self->castLock->activeSkill(time, $char->{casting});
+	return $skill if $skill;
 	return $self->_waterBallActive ? 'WZ_WATERBALL' : undef;
 }
 
@@ -96,8 +91,14 @@ sub targetsMe {
 
 sub configuredSkill {
 	my ($self, $prefix) = @_;
-	my $skill = Skill->new(auto => $config{$prefix});
+	my $identifier = $config{$prefix} or return '';
+	my $skill = Skill->new(auto => $identifier);
 	return $skill ? $skill->getHandle : '';
+}
+
+sub isWallSkill {
+	my ($self, $id) = @_;
+	return defined $id && $id == Skill->new(handle => 'MG_SAFETYWALL')->getIDN;
 }
 
 sub me {
