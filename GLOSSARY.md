@@ -1,15 +1,58 @@
-# Glossary
+# Safety Wall glossary
 
-| Term | Meaning |
-|---|---|
-| **Safety Wall** (`MG_SAFETYWALL`) | Ground skill that blocks melee physical hits for whoever stands on its cell, until its hits (level + 1) or, in Renewal, its damage pool run out, or it expires (5 s × level). |
-| **Listed monster** | A monster whose ID is in `safetyWall.txt`; the plugin acts only while one is within `distance`. |
-| **Current wall** | My Safety Wall on the character's cell. |
-| **New wall** | The next wall, cast on a neighboring cell before the current one gives out. |
-| **Spent wall** | A wall that has taken its `hits` or has `secondsBeforeExpiry` left. |
-| **Pattern** | Positioning strategy for a monster. `kite` moves away, `around` circles the monster, and `hold` stays within one short stretch of wall. |
-| **Hold strip** | The selected standing cells along one straight face of a map wall. |
-| **Hold anchor** | The designated starting cell for a hold position. |
-| **Footing** | The condition a standing cell must meet: any walkable cell, or a water cell for Water Ball. |
-| **Ledger** | Each wall's age and the attacks it has taken. |
-| **Planner** | Decides the next wall or step from plain cells. Decides only. |
+[Back to the README](README.md)
+
+Terms used to describe protection and positioning during a monster
+encounter.
+
+## Protection
+
+### Safety Wall
+
+A ground skill that protects a character standing on its cell from
+eligible short-range attacks.
+
+### Current wall
+
+The character's own Safety Wall on the standing cell.
+
+### Replacement wall
+
+A Safety Wall placed on another cell for the character's next step.
+
+### Attack budget
+
+An estimate of how many attacks a wall can take before it needs a
+replacement.
+
+### Spent wall
+
+A wall considered too close to breaking or expiring for continued use.
+
+### Skill lock
+
+The period during a cast or volley when the character cannot start the
+next action.
+
+## Positioning
+
+### Listed monster
+
+A monster with a configured Safety Wall profile.
+
+### Pattern
+
+The placement strategy for a listed monster, chosen from `kite`, `around`,
+and `hold`.
+
+### Footing
+
+A condition a standing cell needs to meet, such as being a water cell.
+
+### Hold strip
+
+A short set of standing cells along one face of a map wall.
+
+### Hold anchor
+
+The specified starting cell for a hold strip or a stationary hold.

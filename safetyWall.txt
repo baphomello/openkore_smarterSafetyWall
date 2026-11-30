@@ -1,5 +1,5 @@
-# safetyWall settings (OpenKore config syntax). The plugin only acts while a
-# monster listed below is within `distance` cells; OpenKore does the fighting.
+# safetyWall settings in OpenKore config syntax. See docs/configuration.md.
+# Configure attacks and buffs in OpenKore's control/config.txt.
 
 # kite: step away from the monster, one wall at a time.
 # around: step around the monster on the cells next to it.
@@ -22,7 +22,7 @@ wallHug 0
 # wall.
 distance 9
 
-# Leave a wall for a new one when it has this many seconds left.
+# Extra seconds to reserve beyond the step for kite and around walls.
 secondsBeforeExpiry 4
 
 # Leave a wall while it can still take this many attacks beyond those expected
@@ -39,8 +39,9 @@ level
 # need the character on a wall.
 guard WZ_WATERBALL
 
-# One block per monster ID. Set pattern and the manually measured hit budget
-# for each monster. An empty hits value uses Safety Wall level + 1.
+# Replace this example ID with the ID column printed by OpenKore's ml command.
+# Set one block per monster ID with its pattern and attack budget.
+# An empty hits value uses Safety Wall level + 1.
 # In an around block, preferWater 1 favors wall cells with more water in
 # the surrounding 5 x 5 area. Omit it or use 0 for the normal placement.
 # damage and skillDamage bound the damage drained from the wall in hold.

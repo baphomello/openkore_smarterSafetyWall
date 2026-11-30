@@ -1,0 +1,39 @@
+use strict;
+use warnings;
+
+use FindBin;
+use lib "$FindBin::Bin/..";
+use Test::More;
+use SafetyWall::Timing;
+
+my $timing = SafetyWall::Timing->new;
+is($timing->attackRate(5), 0, 'no recent attacks');
+$timing->recordAttack(0);
+$timing->recordAttack(4);
+is($timing->attackRate(5), 0.4, 'the five-second window includes its edge');
+is($timing->attackRate(6), 0.2, 'an old attack drops out of the rate');
+
+is($timing->lockSeconds('spell'), 4, 'unmeasured spells reserve four seconds');
+$timing->sampleLock('spell', 10);
+$timing->sampleLock('spell', 12);
+$timing->sampleLock('other', 15);
+$timing->sampleLock(undef, 16);
+is($timing->lockSeconds('spell'), 5, 'repeated ticks preserve the first timestamp');
+is($timing->lockSeconds('other'), 1, 'a different spell starts its own sample');
+
+$timing->sampleLock('spell', 20);
+$timing->sampleLock(undef, 31);
+is($timing->lockSeconds('spell'), 5, 'an interrupted observation is ignored');
+
+$timing->sampleLock('spell', 40);
+$timing->resetLock;
+$timing->sampleLock(undef, 49);
+is($timing->lockSeconds('spell'), 5, 'resetting a lock preserves completed observations');
+
+for my $i (1 .. 8) {
+	$timing->sampleLock('spell', 50 + 2 * $i);
+	$timing->sampleLock(undef, 51 + 2 * $i);
+}
+is($timing->lockSeconds('spell'), 1, 'only the last eight completed samples count');
+
+done_testing;

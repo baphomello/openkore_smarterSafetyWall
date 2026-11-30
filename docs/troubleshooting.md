@@ -1,0 +1,55 @@
+# Troubleshooting
+
+[Back to the README](../README.md) · [Configuration](configuration.md)
+
+## The plugin never activates
+
+- Look for the `[safetyWall]` profile summary in the OpenKore console.
+  Check the plugin directory and the `loadPlugins` settings in
+  `control/sys.txt` if it is missing.
+- Fix any config error printed at load time. After editing the settings,
+  run `plugin reload safetyWall`.
+- Run `ml` with the monster visible and compare its `ID` against the
+  profile. Check that the monster is within `distance`.
+
+## The first wall never appears
+
+Confirm the character has learned Safety Wall, has enough SP and Blue
+Gemstones, and can cast the skill on the server. Check after-cast delay,
+movement, and other skills still in progress. For example, a Water Ball
+volley can keep the character busy after its initial cast ends.
+
+Check the available standing cells. `footing water` requires water, and
+`wallHug` needs a suitable straight wall segment. For `hold` with
+`holdAnchor`, verify the anchor coordinates, the map, and `wallDistance`.
+
+## The character steps too early or too late
+
+The console gives a reason for each attempted placement or move. Confirm
+that the replacement wall appears on the expected cell. A wall request
+in the log is an attempt. The ground unit confirms the server placed it.
+
+Check `hits`, `spareHits`, and the incoming attack rate. The plugin accounts
+for time and attacks before a step. When attacks often miss, a slightly
+larger `hits` can match observed wall life better. When a wall breaks
+early, reduce the estimate and compare the next attempt. Skill hits or
+server-specific rules can shorten its life.
+
+## A guarded attack keeps waiting
+
+Give the skill an appropriate range in `attackSkillSlot`. Verify that the
+wall under the character will outlast the cast or volley and any required
+replacement or step. Check the logs for skill delays and repeated requests.
+OpenKore chooses the next skill using its combat settings and available
+wall coverage.
+
+## Water Ball gets few hits or fails to start
+
+With `around`, enable `preferWater 1` in that monster's block to favor
+more surrounding water. Use `footing water` to require a water cell for
+the caster. Confirm that OpenKore's map data matches the cells recognized
+by your server. Reloading the plugin clears its remembered water
+failures.
+
+See [Mechanics](mechanics.md) for how the footprint and action lock affect
+Water Ball.

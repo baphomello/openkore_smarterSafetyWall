@@ -1,59 +1,53 @@
 # Working on openkore-safetyWall
 
-Read this before changing code. It applies to people and to coding agents.
+Read this before changing code. It applies to people and coding agents.
+The [README](README.md) links to the user guides and
+[architecture](docs/architecture.md).
 
 ## Layout
 
-```
-safetyWall.pl            Entry point loaded by OpenKore
-safetyWall.txt           Settings (OpenKore config syntax)
-SafetyWall/Plugin.pm     Composition root: settings, hooks, loop
-SafetyWall/Kore.pm       The only package that reads OpenKore or queues tasks
-SafetyWall/Planner.pm    Pure: next wall or step
-SafetyWall/Ledger.pm     Pure: wall ages and attacks taken
-SafetyWall/Geometry.pm   Pure: cell arithmetic
-t/                       Unit tests (Test::More)
-docs/                    Architecture, mechanics, roadmap
-```
+- `safetyWall.pl` and `safetyWall.txt` contain the entry point and the sample
+  settings.
+- `SafetyWall/` contains the core modules. Inside it, `Kore/` adapts
+  OpenKore actor data and `Planner/` implements placement and coverage
+  decisions.
+- `tests/` contains the Test::More suite and its fixtures.
+- `docs/` contains the user guides and implementation notes.
 
-The repository root is the plugin folder: it is cloned as
-`openkore/plugins/safetyWall`. OpenKore auto-loads `*.pl` files up to one
-folder deep.
+The repository root is the folder cloned as `openkore/plugins/safetyWall`.
+OpenKore loads `.pl` plugins up to one folder deep.
 
 ## Design rules
 
-- **Only what OpenKore lacks.** Attacking, chasing, healing and buffs stay
-  with OpenKore's own settings; instance mechanics fit eventMacro. The plugin
-  keeps the character on Safety Walls and nothing else.
-- **Dependency direction.** Pure packages never touch OpenKore globals
-  (`$char`, `%config`, ...). OpenKore access goes through `SafetyWall::Kore`,
-  so the decisions can be unit tested without a server.
-- **Do not starve OpenKore, do not wait on it.** Wait only for the server's
-  lock (cast, volley, attack motion, walk); queue on top of OpenKore's tasks.
-- **Cite constants.** Every game number has its source in `docs/mechanics.md`.
+- Keep wall placement and defensive movement in the plugin. OpenKore
+  handles attacking, chasing, healing, and buffs. Use eventMacro for
+  instance mechanics.
+- Pass plain state to planning and timing code. OpenKore actor state and
+  queued actions go through the adapters under `SafetyWall::Kore`.
+- Wait for the server's cast, volley, and movement locks. Queue wall
+  actions above OpenKore's own tasks.
+- Explain game rules and non-obvious planner constants in
+  [Mechanics](docs/mechanics.md).
 
 ## Code style
 
-- Perl 5.12 compatible. Core modules and OpenKore's bundled modules only.
-- `use strict; use warnings;` in every file. Tabs for indentation.
-- Names say what things are. Comments explain why or a constraint, never what
-  the code does.
-- English everywhere: code, docs, commits, issues.
+- Support Perl 5.12 and use only core modules and modules bundled with
+  OpenKore.
+- Use `use strict; use warnings;` and tabs for indentation.
+- Use clear names and comments that explain why a constraint exists.
+- Use English for code, documentation, commits, and issues.
 
-## Tests
+## Verification
 
-- Every pure package has a test in `t/`. Cover failure paths and limits.
-- Run with OpenKore's Perl: `prove -I. t` or `perl t/<file>.t`.
-- Plugin wiring is checked by loading it in OpenKore and reading the console.
-- Behaviour claims need a run against a server, with the numbers.
+Run `prove -I. tests` with OpenKore's Perl. Run an individual case with
+`perl tests/<file>.t`. Cover edge cases and failures through the relevant
+module interface. Load the plugin through OpenKore to check hook wiring.
+Validate behavioral claims against an actual server and record the results.
 
 ## Commits
 
-- Conventional Commits: `type(scope): imperative summary`, at most 72 chars.
-- The body explains why. No tool or AI attribution.
-- Update `docs/` in the same commit when behaviour or design changes.
-
-## Never
-
-- Commit credentials, account names or server IPs other than localhost.
-- Add a dependency that OpenKore does not already ship.
+- Use a Conventional Commits subject under 73 characters.
+- Explain the motivation in the body. Update the docs alongside behavior
+  or design changes.
+- Keep credentials, account names, and non-local server addresses out of
+  commits.

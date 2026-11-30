@@ -1,18 +1,16 @@
 package SafetyWall::Kore;
 
-# The only package that reads OpenKore globals or queues anything: the
-# planner gets plain cells from it, and its answers go back to OpenKore's AI
-# queue as ordinary tasks, above whatever OpenKore was doing.
-
 use strict;
 use warnings;
 
 use Time::HiRes qw(time);
 
 use AI ();
-use Globals qw($char $accountID $field $monstersList %spells);
+use Globals qw($char $accountID $field $monstersList %config %spells);
 use Skill;
 use Utils ();
+
+use SafetyWall::Kore::Threats qw(monsterThreat nearestMonster monsterNameID);
 
 use constant {
 	BLUE_GEMSTONE    => 717,
@@ -29,17 +27,8 @@ sub inGame {
 	return $char && $field && $monstersList && !$char->{dead} ? 1 : 0;
 }
 
-# Only the server's own lock makes the plugin wait, not OpenKore's queue:
-# OpenKore's attack requests its next skill as soon as the last one ends, even
-# while the server still refuses it, so waiting for its requests would leave
-# no room for a wall. A wall queued on top goes first.
-# The server ignores a skill request during a cast and while Water Ball balls
-# are still firing (each ball renews that lock). A move task ends as soon as
-# the server accepts the move, so the walk itself is checked too; otherwise
-# the same move would be sent every tick. The attack motion after a cast is
-# not waited for: OpenKore records every hit of an area skill (each Storm Gust
-# tick) as a new cast, which kept a broken wall from being recast for seconds;
-# a request the server refuses is simply sent again.
+# Waiting for all of OpenKore's queued attacks can leave no room for a wall.
+# The server's movement and cast state can outlast their queued tasks.
 sub busy {
 	my ($self) = @_;
 	return 1 if $char->{casting};
@@ -100,9 +89,14 @@ sub noteSkillDamage {
 	return;
 }
 
-sub skillHandle {
-	my ($self, $name) = @_;
-	my $skill = Skill->new(auto => $name);
+sub targetsMe {
+	my ($self, $id) = @_;
+	return defined $id && $id eq $accountID;
+}
+
+sub configuredSkill {
+	my ($self, $prefix) = @_;
+	my $skill = Skill->new(auto => $config{$prefix});
 	return $skill ? $skill->getHandle : '';
 }
 
@@ -114,47 +108,8 @@ sub myWalls {
 	return [ map { { id => $_->{ID}, %{ $_->{pos} }, level => $_->{lvl} || 1 } } _mySpells(SAFETY_WALL_UNIT) ];
 }
 
-sub monsterThreat {
-	my ($self, $monster, $me) = @_;
-	return if $monster->{dead};
-	my $position = $monster->position or return;
-	my $engaged = grep { $monster->{$_} } qw(dmgToYou missedYou dmgFromYou missedFromYou castOnToYou);
-	my $threat = {
-		%$position, id => $monster->{ID}, nameID => $monster->{nameID}, engaged => $engaged ? 1 : 0,
-		distance => Utils::blockDistance($me || $char->position, $position),
-	};
-	$threat->{destination} = { %{ $monster->{pos_to} } } if $monster->{pos_to};
-	return $threat;
-}
-
-sub nearestMonster {
-	my ($self, $ids, $preferred, $limit) = @_;
-	my $me = $char->position;
-	my $best;
-	for my $monster (@{ $monstersList->getItems }) {
-		next unless $ids->{ $monster->{nameID} };
-		my $threat = $self->monsterThreat($monster, $me) or next;
-		return $threat if defined $preferred && $preferred eq $threat->{id}
-			&& ($threat->{engaged} || $threat->{distance} <= $limit);
-		$best = $threat if !$best || $threat->{distance} < $best->{distance};
-	}
-	return $best;
-}
-
 sub walking {
 	return Utils::actorFinishedMovement($char) ? 0 : 1;
-}
-
-sub withinReach {
-	my ($self, $monster, $distance) = @_;
-	my $position = $monster->position or return 0;
-	return Utils::blockDistance($char->position, $position) <= $distance ? 1 : 0;
-}
-
-sub monsterNameID {
-	my ($self, $ID) = @_;
-	my $monster = defined $ID && $monstersList->getByID($ID) or return undef;
-	return $monster->{nameID};
 }
 
 # The Renewal damage pool of my Safety Wall, without its 300 per level

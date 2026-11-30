@@ -1,0 +1,114 @@
+# Configuration
+
+[Back to the README](../README.md)
+
+Edit `plugins/safetyWall/safetyWall.txt` and apply changes with
+`plugin reload safetyWall`. Put global settings at the top level. Add one
+`monster` block per numeric ID. Use `ml` in OpenKore to find the
+`ID` column. The `#` column is the current list number, which changes as
+monsters enter and leave sight.
+
+## Global settings
+
+| Key | Default | Behavior |
+| --- | --- | --- |
+| `pattern` | `kite` | Placement pattern for monster blocks that omit their own `pattern`. |
+| `distance` | `9` | Distance in cells at which a listed monster activates wall placement. |
+| `footing` | Any walkable cell | Set `water` to require water for ordinary standing cells. |
+| `wallHug` | `0` | Set `1` to require suitable straight map walls for ordinary placement and check the direction of knockback for long casts. |
+| `secondsBeforeExpiry` | `4` | Extra seconds reserved beyond the step when judging a `kite` or `around` wall's expiration. |
+| `spareHits` | `2` | Extra attacks reserved beyond the expected attacks during the step. |
+| `level` | Learned level | Safety Wall level to request, capped at the character's learned level. |
+| `guard` | `WZ_WATERBALL` | Comma-separated skill handles that need enough protection for their cast or volley. |
+
+## Monster profiles
+
+| Key | Default | Behavior |
+| --- | --- | --- |
+| `pattern` | Global `pattern` | `kite` picks a nearby cell farther from the monster. `around` steps near it. `hold` stays within a selected strip along a wall. |
+| `hits` | Wall level + 1 | Manual attack budget. It can be higher than the server's hit limit when many attacks miss. |
+| `preferWater` | `0` | With `around`, set `1` to favor cells with more water in their surrounding 5 × 5 area. |
+| `holdCells` | `5` | Maximum length of a `hold` strip. Use `1` to stay in one cell. |
+| `wallDistance` | `0` | Maximum distance from a map wall for `hold`. `0` disables the distance check. `1` requires an adjacent cell. |
+| `holdAnchor` | Automatic | Exact starting cell for `hold`, written as `x y`. |
+| `damage`, `skillDamage` | Observed damage | Optional lower bounds for normal-attack and skill damage estimates in `hold`. Larger observed values take precedence. |
+
+The second wall becomes eligible after half the current wall's duration or
+half its attack budget, whichever comes first. The plugin switches cells
+when protection is running low and a suitable replacement is already up.
+See [how the budget is estimated](mechanics.md#how-the-plugin-estimates-protection)
+when tuning `hits`.
+
+## Placement examples
+
+These IDs and coordinates illustrate the syntax. Use the monster IDs and
+walkable map coordinates for your own encounters.
+
+```text
+pattern kite
+
+monster 1234 {
+    hits 16
+}
+
+monster 1235 {
+    pattern hold
+    holdCells 4
+    wallDistance 1
+    holdAnchor 120 75
+}
+```
+
+Automatic `hold` selects a nearby eligible strip before combat. A configured
+`holdAnchor` takes priority and needs to satisfy the map, distance, and
+footing checks. The plugin stays at the anchor if the surrounding strip is
+too short. Without an anchor, a strip shorter than three cells falls back to
+renewing the wall in place on an eligible cell. A smaller explicit
+`holdCells` value uses that smaller minimum.
+
+### Water placement
+
+```text
+footing water
+
+monster 1236 {
+    pattern around
+    preferWater 1
+}
+```
+
+`footing water` requires water for ordinary standing cells. `preferWater 1`
+ranks candidates by how much water surrounds them. Use either setting on its
+own, or combine them to require and favor water. If a wall is spent,
+`kite` and `around` can choose a nearby dry cell when water offers no
+replacement.
+
+## Combat setup
+
+Use `control/config.txt` for attack skills, buffs, healing, and other
+combat decisions. Give attack skills a suitable `dist` and `maxDist` so
+OpenKore can cast from the protection already in place. For example, a
+character using Water Ball could add:
+
+```text
+attackSkillSlot WZ_WATERBALL {
+    lvl 5
+    dist 8
+    maxDist 9
+    monsters 1236
+    whenWater 1
+}
+```
+
+Keep the monster ID consistent with its wall profile. For a skill with a
+long cast or volley, add its handle to `guard` in `safetyWall.txt`. The
+coverage check applies to OpenKore's `attackSkillSlot`, `attackComboSlot`,
+and `useSelf_skill` blocks during an engagement.
+
+### eventMacro integration
+
+For a Lord of Vermilion macro, add `Eval $SafetyWall::Plugin::wallCovers`
+as a condition. The variable estimates wall coverage using Lord of
+Vermilion's measured cast lock. Choose macro actions and encounter
+objectives in your own
+[eventMacro configuration](https://github.com/OpenKore/openkore/tree/master/plugins/eventMacro).

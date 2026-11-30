@@ -1,40 +1,65 @@
 # Mechanics
 
-Facts the plugin relies on, with their source. *rAthena RE* values come from
-the rAthena Renewal source and database; official servers may differ.
+[Back to the README](../README.md) · [Configuration](configuration.md)
 
-## Safety Wall (`MG_SAFETYWALL`)
+The plugin uses rAthena Renewal as its reference for wall lifetime and
+protection. Your server can use different skill values and combat rules.
 
-| Fact | Value | Source |
-|---|---|---|
-| Hits blocked | level + 1 | rAthena RE `skill.cpp` (`val2 = skill_lv + 1`) |
-| Damage pool (Renewal only) | 300 × level + 65 × (INT + base level) + max SP | rAthena RE `skill.cpp`; not modelled, the hit count runs out first at level 10 against ~700-damage hits |
-| Duration | 5 s × level | rAthena RE `skill_db.yml`; level 10 measured 50 s in the Zero lab |
-| Blocks | Melee physical only (`BF_SHORT`); magic and ranged pass | rAthena `battle.cpp` |
-| Dodges | Do not use it up (zero damage returns before the wall check) | rAthena `battle.cpp` |
-| Block vs dodge on the wire | Identical: damage 0, `dmotion` 0, type `DMG_NORMAL` | rAthena `battle.cpp` (`battle_calc_attack`) |
-| Cost | 1 Blue Gemstone, 30-40 SP | rAthena RE `skill_db.yml` |
+## Safety Wall reference
 
-Because a block and a dodge look the same, the plugin counts every attack
-received on a wall; `hits` per monster tunes how many it waits for.
+| Rule | rAthena reference |
+| --- | --- |
+| Range and lifetime | 9-cell cast range and 5 seconds of lifetime per skill level. |
+| Cast requirements | One Blue Gemstone and 30–40 SP, depending on level. |
+| Hit limit | Skill level plus one. |
+| Renewal damage pool | 300 × skill level + 65 × (INT + base level) + max SP. |
+| Covered attacks | Short-range physical attacks. Magic and ranged attacks can still deal damage. |
 
-## Water Ball (`WZ_WATERBALL`), for the water footing
+See the [Renewal skill database](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27f47079b2c58a11df7c6c/db/re/skill_db.yml),
+[pool and hit limit](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27f47079b2c58a11df7c6c/src/map/skill.cpp#L5785-L5790), and
+[damage handling](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27f47079b2c58a11df7c6c/src/map/battle.cpp#L1440-L1473).
 
-| Fact | Value | Source |
-|---|---|---|
-| Needs | The caster on a water cell (or Deluge/Suiton); otherwise it fails with cause 0 | rAthena `skill.cpp` (`ST_WATER`); seen in the lab |
-| Caster lock | Each ball renews the caster's act and walk delay (about 3 s for 20 balls); requests sent meanwhile are dropped, and OpenKore counts every ball as a finished cast | rAthena `skill.cpp`; seen in the lab |
-| Level 5 footprint | 5 x 5 cells centered on the caster | rAthena `skill_db.yml`, Water Ball unit layout 2 |
-| Water cells | OpenKore's shipped fields and rAthena's map cache disagree on some (about 15% on 1@pump); the server decides | Zero lab comparison |
+## How the plugin estimates protection
 
-## OpenKore behaviour the plugin works around
+OpenKore can receive the same zero-damage result for a dodge and a block.
+The plugin counts zero-damage attacks received while standing on one of its
+walls and records skills separately. The configured `hits` is an estimate
+based on these observations.
 
-- `attackAuto 0` still fights back monsters that attack the character; `-1`
-  turns that off (`Misc::getEffectiveAttackOnRoute`).
-- A move task ends when the server accepts the move, not on arrival.
-- `attackSkillSlot` without `dist` closes to melee range before casting.
+- A wall's age starts when its ground unit first appears to the plugin.
+- The planner can prepare a replacement after half the estimated lifetime
+  or attack budget, using the first threshold it reaches.
+- For `kite` and `around`, the planner reserves the attacks expected during
+  a step plus `spareHits`. A zero-damage skill hit can mark the current wall
+  as spent immediately. `hold` uses the hit budget, projected damage pool,
+  and age when deciding whether a wall can outlast a cast or step.
+- A guarded skill reserves its measured lock as well as time for movement
+  and any cast needed to prepare a replacement. Available walls and the
+  estimated attack rate can change whether a cast fits.
 
-## Lab
+## Water Ball
 
-The Zero lab (rAthena fork `baphomello/rathena`, branch `zero-lab`,
-`tools/zero-lab`) holds the setup used for the measurements in the roadmap.
+At level 5, Water Ball checks a 5 × 5 area centered on the caster. Its
+volley can keep the character busy after the cast ends. The plugin waits
+during the volley and uses the action delay reported by its damage
+packets. Other ground effects can remain visible after their caster is
+free.
+
+Map data and server checks can disagree. If Water Ball reports the
+generic failure with cause `0`, the plugin remembers the standing cell as
+unsuitable for water placement for the rest of that plugin session.
+
+See [Water Ball's layout](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27f47079b2c58a11df7c6c/db/re/skill_db.yml#L3399-L3474)
+and [volley timing](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27f47079b2c58a11df7c6c/src/map/skill.cpp#L3761-L3788).
+
+## Planner estimates
+
+| Estimate | Value and purpose |
+| --- | --- |
+| Wall step | Up to 2 cells, with 1.5 seconds reserved for movement. |
+| Placement search | Up to 15 cells. Before engagement the planner keeps ordinary standing positions within 12 cells of the target. |
+| Attack rate | Measured over the last 5 seconds. |
+| Skill lock | Longest of the last 8 observations for that skill. An unmeasured lock reserves 4 seconds, and samples longer than 10 seconds are discarded. |
+| Hold | At least 3 cells for a normal strip, up to 5 by default. The hold cast check allows 1 second for recovery. |
+| Wall hug | At least 3 cells in the wall segment. The length score stops increasing at 60 cells. |
+| Update interval | The main placement decision runs at most once every 0.15 seconds. |

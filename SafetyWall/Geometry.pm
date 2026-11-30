@@ -8,7 +8,14 @@ use strict;
 use warnings;
 
 use Exporter 'import';
-our @EXPORT_OK = qw(cellDistance pushStep pinned hugRun hugStrip withinWallDistance bestCell);
+our @EXPORT_OK = qw(cellDistance pushStep pinned hugRun hugStrip withinWallDistance bestCell
+	STEP_RANGE SEARCH_RANGE PULL_REACH);
+
+use constant {
+	STEP_RANGE   => 2,
+	SEARCH_RANGE => 15,
+	PULL_REACH   => 12,
+};
 
 my @SIDES = ([1, 0], [-1, 0], [0, 1], [0, -1]);
 
