@@ -4,11 +4,11 @@
 
 ## The plugin never activates
 
-- Look for the `[safetyWall]` profile summary in the OpenKore console.
+- Look for the `[smarterSafetyWall]` profile summary in the OpenKore console.
   Check the plugin directory and the `loadPlugins` settings in
   `control/sys.txt` if it is missing.
 - Fix any config error printed at load time. After editing the settings,
-  run `plugin reload safetyWall`.
+  run `plugin reload smarterSafetyWall`.
 - Run `ml` with the monster visible and compare its `ID` against the
   profile. Check that the monster is within `distance`.
 

@@ -1,4 +1,4 @@
-# safetyWall settings in OpenKore config syntax. See docs/configuration.md.
+# Smarter Safety Wall settings in OpenKore config syntax. See docs/configuration.md.
 # Configure attacks and buffs in OpenKore's control/config.txt.
 
 # kite: step away from the monster, one wall at a time.

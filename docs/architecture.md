@@ -7,7 +7,7 @@
 
 | Module | Responsibility |
 | --- | --- |
-| [safetyWall.pl](../safetyWall.pl) | Registers the plugin and starts it through OpenKore's normal loader. |
+| [smarterSafetyWall.pl](../smarterSafetyWall.pl) | Registers the plugin and starts it through OpenKore's normal loader. |
 | [Plugin](../SafetyWall/Plugin.pm) | Registers hooks, runs the loop, and applies OpenKore's route and skill checks. |
 | [Settings](../SafetyWall/Settings.pm) | Parses settings, validates profile values, and builds a planner per configuration. |
 | [Kore](../SafetyWall/Kore.pm) and [Threats](../SafetyWall/Kore/Threats.pm) | Adapt OpenKore actor, map, packet, and AI data and queue wall casts and steps. |

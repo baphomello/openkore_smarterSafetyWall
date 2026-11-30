@@ -2,11 +2,19 @@
 
 [Back to the README](../README.md)
 
-Edit `plugins/safetyWall/safetyWall.txt` and apply changes with
-`plugin reload safetyWall`. Put global settings at the top level. Add one
+Edit `plugins/smarterSafetyWall/smarterSafetyWall.txt` and apply changes with
+`plugin reload smarterSafetyWall`. Put global settings at the top level. Add one
 `monster` block per numeric ID. Use `ml` in OpenKore to find the
 `ID` column. The `#` column is the current list number, which changes as
 monsters enter and leave sight.
+
+## Upgrading from `safetyWall`
+
+Stop OpenKore and save a copy of your existing `safetyWall.txt` before
+updating. Put its settings in `smarterSafetyWall.txt` next to
+`smarterSafetyWall.pl`. In `control/sys.txt`, replace `safetyWall` with
+`smarterSafetyWall` in any `loadPlugins_list` or `skipPlugins_list` entries.
+Keep one installed copy of the plugin, then start OpenKore.
 
 ## Global settings
 
@@ -101,7 +109,7 @@ attackSkillSlot WZ_WATERBALL {
 ```
 
 Keep the monster ID consistent with its wall profile. For a skill with a
-long cast or volley, add its handle to `guard` in `safetyWall.txt`. The
+long cast or volley, add its handle to `guard` in `smarterSafetyWall.txt`. The
 coverage check applies to OpenKore's `attackSkillSlot`, `attackComboSlot`,
 and `useSelf_skill` blocks during an engagement.
 

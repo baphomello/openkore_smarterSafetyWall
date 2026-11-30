@@ -1,4 +1,4 @@
-# Working on openkore-safetyWall
+# Working on Smarter Safety Wall
 
 Read this before changing code. It applies to people and coding agents.
 The [README](README.md) links to the user guides and
@@ -6,15 +6,15 @@ The [README](README.md) links to the user guides and
 
 ## Layout
 
-- `safetyWall.pl` and `safetyWall.txt` contain the entry point and the sample
-  settings.
+- `smarterSafetyWall.pl` and `smarterSafetyWall.txt` contain the entry point
+  and sample settings.
 - `SafetyWall/` contains the core modules. Inside it, `Kore/` adapts
   OpenKore actor data and `Planner/` implements placement and coverage
   decisions.
 - `tests/` contains the Test::More suite and its fixtures.
 - `docs/` contains the user guides and implementation notes.
 
-The repository root is the folder cloned as `openkore/plugins/safetyWall`.
+The repository root is the folder cloned as `openkore/plugins/smarterSafetyWall`.
 OpenKore loads `.pl` plugins up to one folder deep.
 
 ## Design rules

@@ -1,4 +1,9 @@
-# openkore-safetyWall
+<p align="center">
+  <img src="assets/safety-wall-mascot.webp" width="180"
+       alt="Mage mascot with cross-shaped pupils and a violet Safety Wall forming at their feet">
+</p>
+
+<h1 align="center">Smarter Safety Wall</h1>
 
 An [OpenKore](https://github.com/OpenKore/openkore) plugin for characters that
 can cast Safety Wall (`MG_SAFETYWALL`). It places walls against configured
@@ -16,13 +21,13 @@ pattern and attack budget.
 
    ```sh
    cd openkore/plugins
-   git clone https://github.com/baphomello/openkore-safetyWall.git safetyWall
+   git clone https://github.com/baphomello/openkore_smarterSafetyWall.git smarterSafetyWall
    ```
 
-2. Enable `safetyWall` in `control/sys.txt`. With `loadPlugins 2`, append
-   `safetyWall` to the comma-separated `loadPlugins_list`.
-3. Edit `plugins/safetyWall/safetyWall.txt`. Replace the ID in the example monster
-   block with one from the `ID` column of OpenKore's `ml` command.
+2. Enable `smarterSafetyWall` in `control/sys.txt`. With `loadPlugins 2`,
+   append `smarterSafetyWall` to the comma-separated `loadPlugins_list`.
+3. Edit `plugins/smarterSafetyWall/smarterSafetyWall.txt`. Replace the ID in the
+   example monster block with one from the `ID` column of OpenKore's `ml` command.
 
    ```text
    monster 1234 {
@@ -33,7 +38,10 @@ pattern and attack budget.
    Replace `1234` with the monster's ID. An omitted `hits` uses the cast
    Safety Wall level plus one as the attack budget.
 4. Provide Safety Wall SP and Blue Gemstones, then start OpenKore. After
-   editing the settings of a loaded plugin, run `plugin reload safetyWall`.
+   editing the settings of a loaded plugin, run `plugin reload smarterSafetyWall`.
+
+If you have an existing `safetyWall` installation, see the
+[upgrade instructions](docs/configuration.md#upgrading-from-safetywall).
 
 ## Documentation
 
