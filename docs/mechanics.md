@@ -24,6 +24,7 @@ received on a wall; `hits` per monster tunes how many it waits for.
 |---|---|---|
 | Needs | The caster on a water cell (or Deluge/Suiton); otherwise it fails with cause 0 | rAthena `skill.cpp` (`ST_WATER`); seen in the lab |
 | Caster lock | Each ball renews the caster's act and walk delay (about 3 s for 20 balls); requests sent meanwhile are dropped, and OpenKore counts every ball as a finished cast | rAthena `skill.cpp`; seen in the lab |
+| Level 5 footprint | 5 x 5 cells centered on the caster | rAthena `skill_db.yml`, Water Ball unit layout 2 |
 | Water cells | OpenKore's shipped fields and rAthena's map cache disagree on some (about 15% on 1@pump); the server decides | Zero lab comparison |
 
 ## OpenKore behaviour the plugin works around

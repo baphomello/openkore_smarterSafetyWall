@@ -31,4 +31,13 @@ is_deeply([map { $_->{id} } @{ $ledger->walls(107) }], ['b'], 'a wall that is go
 $ledger->attacked({ x => 3, y => 1 }, 0);
 is($ledger->walls(107)->[0]{attacks}, 0, 'attacks on its old cell no longer count');
 
+my $skilled = SafetyWall::Ledger->new;
+$skilled->sync([{ id => 'c', x => 1, y => 1, level => 10 }], 0);
+$skilled->attacked({ x => 1, y => 1 }, 0);
+$skilled->attacked({ x => 1, y => 1 }, 0, 1);
+$skilled->attacked({ x => 1, y => 1 }, 900, 1);
+my ($hit) = @{ $skilled->walls(1) };
+is($hit->{attacks}, 2, 'a stopped skill counts as an attack');
+is($hit->{skillAttacks}, 1, 'and on its own; a skill that landed does not');
+
 done_testing;

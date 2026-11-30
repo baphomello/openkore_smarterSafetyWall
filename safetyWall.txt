@@ -1,26 +1,57 @@
 # safetyWall settings (OpenKore config syntax). The plugin only acts while a
 # monster listed below is within `distance` cells; OpenKore does the fighting.
 
-# kite: walk along the map's walls away from the monster.
-# around: circle the monster on the cells next to it.
+# kite: step away from the monster, one wall at a time.
+# around: step around the monster on the cells next to it.
+# hold: use a fixed strip of three to five cells along a wall, or renew in
+#   place when there is no suitable strip.
+# Default for monster blocks that omit pattern.
 pattern kite
 
 # water: stand only on water cells (for Water Ball). Leave empty for any cell.
 footing
 
-# A listed monster this close (in cells) brings the walls up.
-distance 2
+# 1: stand only along a straight map wall (the longest nearby) with open
+# ground in front, so a knockback from the monster (Magnum Break) pushes the
+# character into the wall and it stays put.
+wallHug 0
+
+# A listed monster this close (in cells) brings the walls up; the default 9
+# is cast range, so the first wall is up before the fight starts. OpenKore
+# does not pick a listed monster as a target until the character stands on a
+# wall.
+distance 9
 
 # Leave a wall for a new one when it has this many seconds left.
 secondsBeforeExpiry 4
 
+# Leave a wall while it can still take this many attacks beyond those expected
+# during the step to the next one.
+spareHits 2
+
 # Safety Wall level to cast; empty uses the learned level.
 level
 
-# One block per monster ID. hits: attacks a wall takes before a new wall goes
-# on the next cell and the character moves onto it. Without hits every attack
-# counts as a hit, and the move comes two hits before the wall would break
-# (level + 1 hits).
+# Skills that lock the character (cast plus volley, no walking meanwhile).
+# OpenKore may use them (attackSkillSlot, attackComboSlot, useSelf_skill) only
+# while the wall underneath holds out through the longest such lock seen, plus
+# a Safety Wall cast when no wall is ready ahead. Other attack skills only
+# need the character on a wall.
+guard WZ_WATERBALL
+
+# One block per monster ID. Set pattern and the manually measured hit budget
+# for each monster. An empty hits value uses Safety Wall level + 1.
+# In an around block, preferWater 1 favors wall cells with more water in
+# the surrounding 5 x 5 area. Omit it or use 0 for the normal placement.
+# damage and skillDamage bound the damage drained from the wall in hold.
 monster 3975 {
-	hits
+	pattern hold
+	hits 11
+	# Maximum strip length, and maximum distance to the map wall.
+	holdCells 5
+	wallDistance 1
+	# Optional exact walkable cell on the encounter map (x y).
+	# holdAnchor 139 24
+	damage
+	skillDamage
 }
