@@ -7,8 +7,9 @@
 - Look for the `[smarterSafetyWall]` profile summary in the OpenKore console.
   Check the plugin directory and the `loadPlugins` settings in
   `control/sys.txt` if it is missing.
-- Fix any config error printed at load time. After editing the settings,
-  run `plugin reload smarterSafetyWall`.
+- Check `smarterSafetyWall.txt` in the active OpenKore control folder. The
+  load message identifies the file or setting that needs attention. After
+  editing the settings, run `plugin reload smarterSafetyWall`.
 - Run `ml` with the monster visible and compare its `ID` against the
   profile. Check that the monster is within `distance`.
 
@@ -36,6 +37,8 @@ Check the available standing cells. `footing water` requires water, and
 The console gives a reason for each attempted placement or move. Confirm
 that the replacement wall appears on the expected cell. A wall request
 in the log is an attempt. The ground unit confirms the server placed it.
+Safety Wall and Pneuma can occupy otherwise walkable cells. A rejected
+placement temporarily excludes its cell while the planner looks for another.
 
 Check `hits`, `spareHits`, and the incoming attack rate. The plugin accounts
 for time and attacks before a step. When attacks often miss, a slightly

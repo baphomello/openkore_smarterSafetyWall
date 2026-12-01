@@ -3,14 +3,49 @@ package SafetyWall::Settings;
 use strict;
 use warnings;
 
+use File::Spec;
 use FileParsers qw(parseConfigFile);
+use Log qw(warning);
+use Settings ();
+use Skill ();
 use SafetyWall::Planner;
+
+use constant FILE => 'smarterSafetyWall.txt';
+use constant SAMPLE => 'smarterSafetyWall.example.txt';
+
+my %global = map { $_ => 1 } qw(pattern distance secondsBeforeExpiry spareHits wallHug level footing guard gemstone);
+my %profile = map { $_ => 1 } qw(pattern hits damage skillDamage wallDistance holdCells holdAnchor preferWater);
+
+sub locate {
+	my ($class, $pluginFolder) = @_;
+	my $path = Settings::getControlFilename(FILE);
+	return $path if defined $path;
+	my ($controlFolder) = Settings::getControlFolders();
+	my $destination = File::Spec->catfile($controlFolder || 'control', FILE);
+	my $legacy = File::Spec->catfile($pluginFolder, FILE);
+	if (-f $legacy) {
+		warning "[smarterSafetyWall] Move $legacy to $destination to migrate your settings.\n", 'info';
+		return $legacy;
+	}
+	my $sample = File::Spec->catfile($pluginFolder, SAMPLE);
+	die "Copy $sample to $destination, then reload the plugin.\n";
+}
 
 sub load {
 	my ($class, $path) = @_;
 	my %settings;
-	die "Cannot read $path; the plugin stays off.\n" unless eval { parseConfigFile($path, \%settings); 1 };
+	die "Cannot parse the settings file. Correct the reported syntax or file error.\n"
+		unless eval { parseConfigFile($path, \%settings) };
 	for (values %settings) { $_ = undef if defined $_ && $_ eq '' }
+	_validateKeys(\%settings);
+	_check(\%settings, 'distance', qr/\A[1-9][0-9]*\z/, 'a positive integer');
+	_check(\%settings, 'secondsBeforeExpiry', qr/\A(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\z/, 'a non-negative number');
+	_check(\%settings, 'spareHits', qr/\A[0-9]+\z/, 'a non-negative integer');
+	_check(\%settings, 'wallHug', qr/\A[01]\z/, '0 or 1');
+	_check(\%settings, 'level', qr/\A(?:[1-9]|10)\z/, 'between 1 and 10');
+	_check(\%settings, 'footing', qr/\Awater\z/, "'water' or empty");
+
+	_check(\%settings, 'gemstone', qr/\A(?:auto|none)\z/, "'auto' or 'none'");
 
 	my %options = (
 		dist         => $settings{distance},
@@ -22,9 +57,15 @@ sub load {
 	my %monsters;
 	for (my $i = 0; exists $settings{"monster_$i"}; $i++) {
 		my $id = $settings{"monster_$i"};
+		die 'monster block ' . ($i + 1) . " requires a positive numeric ID\n" unless defined $id && $id =~ /\A[1-9][0-9]*\z/;
+		die "monster $id appears more than once\n" if exists $monsters{$id};
 		my $pattern = $settings{"monster_${i}_pattern"};
 		my $hits = $settings{"monster_${i}_hits"};
 		die "monster $id: hits must be a positive integer\n" if defined $hits && $hits !~ /^[1-9][0-9]*$/;
+		for my $key (qw(damage skillDamage)) {
+			my $value = $settings{"monster_${i}_$key"};
+			die "monster $id: $key must be a non-negative integer\n" if defined $value && $value !~ /\A[0-9]+\z/;
+		}
 
 		my %overrides = map { $_ => $settings{"monster_${i}_$_"} } qw(wallDistance holdCells holdAnchor preferWater);
 		my $planner = $default;
@@ -39,14 +80,43 @@ sub load {
 			skillDamage => $settings{"monster_${i}_skillDamage"},
 		};
 	}
-	my %guard = map { $_ => 1 } split /\s*,\s*/, $settings{guard} // 'WZ_WATERBALL';
+	my %guard;
+	my $guard = $settings{guard} // 'WZ_WATERBALL';
+	$guard =~ s/,\s*\z// if $guard =~ /[^,\s]/;
+	for my $skill (split /,/, ($guard eq 'none' ? '' : $guard), -1) {
+		$skill =~ s/^\s+|\s+$//g;
+		die "unknown guard skill '$skill'; use a skill handle from OpenKore's tables\n"
+			unless defined Skill::lookupIDNByHandle($skill);
+		$guard{$skill} = 1;
+	}
 	return {
 		planner   => $default,
 		monsters  => \%monsters,
 		guard     => \%guard,
 		level     => $settings{level},
-		waterOnly => scalar grep { $_ eq 'water' } split /\s*,\s*/, $settings{footing} || '',
+		waterOnly => defined $settings{footing},
+		withoutGemstone => ($settings{gemstone} || '') eq 'none',
 	};
+}
+
+sub _validateKeys {
+	my ($settings) = @_;
+	for my $key (sort keys %$settings) {
+		next if $global{$key} || $key =~ /\Amonster_[0-9]+\z/;
+		if ($key =~ /\A(monster_[0-9]+)_(.+)\z/ && exists $settings->{$1}) {
+			next if $profile{$2};
+			my $id = $settings->{$1} // '(missing ID)';
+			die "monster $id: unknown setting '$2'\n";
+		}
+		die "unknown setting '$key'\n";
+	}
+}
+
+sub _check {
+	my ($settings, $key, $syntax, $expected) = @_;
+	my $value = $settings->{$key};
+	die "$key must be $expected\n" if defined $value && $value !~ $syntax;
+	return;
 }
 
 1;

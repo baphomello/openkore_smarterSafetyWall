@@ -22,13 +22,26 @@ See the [Renewal skill database](https://github.com/rathena/rathena/blob/6b917c1
 ## How the plugin estimates protection
 
 OpenKore can receive the same zero-damage result for a dodge and a block.
-The plugin counts zero-damage attacks received while standing on one of its
-walls and records skills separately. The configured `hits` is an estimate
-based on these observations.
+The plugin counts these ambiguous results while standing on its own wall
+and records skills separately. Explicit Lucky Dodge results contribute only
+to the incoming attack rate. The configured `hits` is an estimate based on
+the wall's observed attacks.
 
 - A wall's age starts when its ground unit first appears to the plugin.
+- The reported wall level takes precedence. When it is missing, the plugin
+  uses the level of its pending request on the same cell. When both sources
+  are missing, it estimates the wall at level 1.
+- A settings reload preserves wall observations, recorded timing, rejected
+  cells, and pending actions. The hold strip is selected again for the new
+  settings. If validation fails, the last valid settings stay active. A wall
+  already present at initial load starts at half its estimated lifetime.
 - The planner can prepare a replacement after half the estimated lifetime
   or attack budget, using the first threshold it reaches.
+- Placement skips Safety Wall cells and the 3 × 3 Pneuma footprint. Only
+  the character's own walls supply protection to the planner. A position
+  or generic rejection of the pending Safety Wall excludes its cell for
+  ten seconds on the current map. Failed requests use a bounded retry delay
+  while OpenKore can continue combat.
 - For `kite` and `around`, the planner reserves the attacks expected during
   a step plus `spareHits`. A zero-damage skill hit can mark the current wall
   as spent immediately. `hold` uses the hit budget, projected damage pool,
@@ -45,14 +58,18 @@ based on these observations.
 ## Water Ball
 
 At level 5, Water Ball checks a 5 × 5 area centered on the caster. Its
-volley can keep the character busy after the cast ends. The plugin waits
-during the volley and uses the action delay reported by its damage
-packets. Other ground effects can remain visible after their caster is
-free.
+volley can keep the character busy after the cast ends. Water Ball's own
+cast and damage packets define that window. Each hit keeps it open for
+the reported action delay or 250 ms, whichever is longer. The minimum
+spans the 150 ms hit interval in rAthena.
 
 Map data and server checks can disagree. If Water Ball reports the
-generic failure with cause `0`, the plugin remembers the standing cell as
-unsuitable for water placement for the rest of that plugin session.
+generic failure with cause `0` on a cell marked as water, the plugin
+remembers that cell as dry for the rest of the plugin session. With
+`footing water` or `preferWater 1`, it can prepare a replacement before
+half the current wall's budget has elapsed. The new cell must be wet,
+reachable within the pattern, and available while the current wall still
+covers the cast. The plugin steps onto the replacement after it appears.
 
 See [Water Ball's layout](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27f47079b2c58a11df7c6c/db/re/skill_db.yml#L3399-L3474)
 and [volley timing](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27f47079b2c58a11df7c6c/src/map/skill.cpp#L3761-L3788).
@@ -63,10 +80,10 @@ and [volley timing](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27
 | --- | --- |
 | Wall step | Up to 2 cells, with 1.5 seconds reserved for movement. |
 | Placement search | Up to 15 cells. Before engagement the planner keeps ordinary standing positions within 12 cells of the target. |
-| Attack rate | Measured over the last 5 seconds. |
+| Attack rate | Measured over the last 5 seconds. The window is pruned as attacks arrive, including when there is no listed target. |
 | Skill lock | Longest of the last 8 observations for that skill. An unmeasured lock reserves 4 seconds, and samples longer than 10 seconds are discarded. |
 | Hold | At least 3 cells for a normal strip, up to 5 by default. The hold cast check allows 1 second for recovery. |
 | Wall hug | At least 3 cells in the wall segment. The length score stops increasing at 60 cells. |
-| Update interval | The main placement decision runs at most once every 0.15 seconds. |
+| Update interval | Poll every 0.15 seconds, with an immediate check on the first AI cycle after a lock clears. Hooks share a plan for matching state within a cycle. |
 | Confirmation window | A requested wall gets its estimated cast duration plus 2 seconds. A defensive step gets the estimated 1.5-second step plus 2 seconds. |
-| Retry delay | After a rejected or overdue request, wait 3 seconds before trying another defensive action. |
+| Retry delay | A rejected or overdue action starts a 3-second retry delay. Consecutive failures double that delay up to 24 seconds. A confirmed wall or map change resets it. |

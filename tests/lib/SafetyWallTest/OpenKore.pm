@@ -6,7 +6,7 @@ use Exporter 'import';
 use SafetyWallTest::Planner qw(hug_walkable);
 
 our @EXPORT_OK = qw(startEncounter hook messages);
-our (%settings, %hooks, @messages);
+our (%settings, %hooks, %pluginCallbacks, @messages, $controlFile);
 
 {
 	package Globals;
@@ -16,6 +16,11 @@ our (%settings, %hooks, @messages);
 	$INC{'Globals.pm'} = __FILE__;
 
 	package Plugins;
+	our $current_plugin_folder;
+	sub register {
+		my ($name, undef, $unload, $reload) = @_;
+		%SafetyWallTest::OpenKore::pluginCallbacks = (unload => $unload, reload => $reload || $unload);
+	}
 	sub addHooks {
 		for my $hook (@_) { $SafetyWallTest::OpenKore::hooks{$hook->[0]} = $hook->[1] }
 		return [map { $_->[0] } @_];
@@ -23,7 +28,19 @@ our (%settings, %hooks, @messages);
 	sub delHooks { delete @SafetyWallTest::OpenKore::hooks{@{ $_[0] }} }
 	$INC{'Plugins.pm'} = __FILE__;
 
+	package Settings;
+	sub getControlFilename { $SafetyWallTest::OpenKore::controlFile }
+	sub getControlFolders { ('control') }
+	$INC{'Settings.pm'} = __FILE__;
+
+	package Network::PacketParser;
+	use Exporter 'import';
+	our @EXPORT_OK = qw(ACTION_ATTACK_LUCKY);
+	use constant ACTION_ATTACK_LUCKY => 11;
+	$INC{'Network/PacketParser.pm'} = __FILE__;
+
 	package AI;
+	use constant AUTO => 2;
 	sub action { $Globals::ai_seq[0] || '' }
 	sub args { $Globals::ai_seq_args[0] }
 	sub dequeue { shift @Globals::ai_seq; shift @Globals::ai_seq_args }
@@ -56,17 +73,19 @@ our (%settings, %hooks, @messages);
 		return bless \%args, $class;
 	}
 	sub getHandle {
-		return $_[0]{auto} || $_[0]{handle} || { 12 => 'MG_SAFETYWALL', 89 => 'WZ_STORMGUST',
+		return $_[0]{auto} || $_[0]{handle} || { 12 => 'MG_SAFETYWALL', 86 => 'WZ_WATERBALL', 89 => 'WZ_STORMGUST',
 			92 => 'WZ_QUAGMIRE' }->{$_[0]{idn}};
 	}
 	sub getSP { 40 }
 	sub getIDN { $_[0]->getHandle eq 'MG_SAFETYWALL' ? 12 : 86 }
+	sub lookupIDNByHandle { return { MG_SAFETYWALL => 12, WZ_WATERBALL => 86, WZ_STORMGUST => 89 }->{$_[0]} }
 	$INC{'Skill.pm'} = __FILE__;
 
 	package Log;
 	use Exporter 'import';
-	our @EXPORT_OK = qw(message error);
+	our @EXPORT_OK = qw(message warning error);
 	sub message { push @SafetyWallTest::OpenKore::messages, $_[0] }
+	sub warning { message(@_) }
 	sub error { die $_[0] }
 	$INC{'Log.pm'} = __FILE__;
 
@@ -97,8 +116,11 @@ our (%settings, %hooks, @messages);
 
 sub startEncounter {
 	my (%args) = @_;
+	$pluginCallbacks{unload}->() if $pluginCallbacks{unload};
 	%settings = (monster_0 => 3975, %{ $args{settings} || {} });
 	%hooks = ();
+	%pluginCallbacks = ();
+	$controlFile = 'control/smarterSafetyWall.txt';
 	@messages = ();
 	$Globals::accountID = 'char';
 	$Globals::char = bless { x => 5, y => 9, sp => 120, int => 50, lv => 70, sp_max => 400,
@@ -116,6 +138,7 @@ sub startEncounter {
 
 sub hook {
 	my ($name, $args) = @_;
+	$args = { state => AI::AUTO } if $name eq 'AI_start' && !$args;
 	$hooks{$name}->($name, $args) if $hooks{$name};
 	return $args && $args->{return};
 }

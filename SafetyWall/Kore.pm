@@ -11,20 +11,23 @@ use Skill;
 use Utils ();
 
 use SafetyWall::Kore::CastLock;
+use SafetyWall::Kore::Ground;
 use SafetyWall::Kore::Threats qw(monsterThreat nearestMonster monsterNameID);
 
 use constant {
 	BLUE_GEMSTONE    => 717,
 	SAFETY_WALL_UNIT => 0x7E,
-	WATER_BALL_UNIT  => 0x86,
+	WATER_BALL_SKILL => 86,
+	WATER_BALL_HIT_WINDOW => 0.25,
 };
 
 sub new {
 	my ($class) = @_;
-	return bless { dry => {}, castLock => SafetyWall::Kore::CastLock->new }, $class;
+	return bless { castLock => SafetyWall::Kore::CastLock->new, ground => SafetyWall::Kore::Ground->new }, $class;
 }
 
 sub castLock { return $_[0]{castLock} }
+sub ground { return $_[0]{ground} }
 
 sub inGame {
 	return $char && $field && $monstersList && !$char->{dead} ? 1 : 0;
@@ -33,8 +36,8 @@ sub inGame {
 # Waiting for all of OpenKore's queued attacks can leave no room for a wall.
 # The server's movement and cast state can outlast their queued tasks.
 sub busy {
-	my ($self) = @_;
-	return 1 if $self->lockingSkill;
+	my ($self, $lockingSkill) = @_;
+	return 1 if (@_ > 1 ? $lockingSkill : $self->lockingSkill) || $self->postDelay;
 	my $action = AI::action();
 	return 1 if $action eq 'skill_use' && (AI::args() || {})->{skill_used};
 	for my $i (0 .. $#Globals::ai_seq) {
@@ -74,13 +77,25 @@ sub lockingSkill {
 	my ($self) = @_;
 	my $skill = $self->castLock->activeSkill(time, $char->{casting});
 	return $skill if $skill;
-	return $self->_waterBallActive ? 'WZ_WATERBALL' : undef;
+	return time < ($self->{waterBallUntil} || 0) ? 'WZ_WATERBALL' : undef;
 }
+
+sub noteVolleyCast {
+	my ($self, $packet, $wait) = @_;
+	return unless ($packet->{sourceID} || '') eq $accountID && ($packet->{skillID} || 0) == WATER_BALL_SKILL;
+	$self->{waterBallUntil} = time + $wait + WATER_BALL_HIT_WINDOW;
+	return;
+}
+
+sub resetVolley { delete $_[0]{waterBallUntil}; return }
+
+sub postDelay { return $char->statusActive('EFST_POSTDELAY') }
 
 sub noteSkillDamage {
 	my ($self, $packet) = @_;
-	return unless ($packet->{skillID} || 0) == 86 && $packet->{sourceID} eq $accountID;
-	$self->{waterBallUntil} = time + ($packet->{src_speed} || 0) / 1000;
+	return unless ($packet->{skillID} || 0) == WATER_BALL_SKILL && ($packet->{sourceID} || '') eq $accountID;
+	my $motion = ($packet->{src_speed} || 0) / 1000;
+	$self->{waterBallUntil} = time + ($motion > WATER_BALL_HIT_WINDOW ? $motion : WATER_BALL_HIT_WINDOW);
 	return;
 }
 
@@ -106,7 +121,7 @@ sub me {
 }
 
 sub myWalls {
-	return [ map { { id => $_->{ID}, %{ $_->{pos} }, level => $_->{lvl} || 1 } } _mySpells(SAFETY_WALL_UNIT) ];
+	return [ map { { id => $_->{ID}, %{ $_->{pos} }, level => $_->{lvl} } } _mySpells(SAFETY_WALL_UNIT) ];
 }
 
 sub walking {
@@ -129,9 +144,11 @@ sub walkable {
 
 sub water {
 	my ($self) = @_;
-	my $dry = $self->{dry}{ $field->baseName } || {};
-	return sub { $field->isWater(@_) && !$dry->{"$_[0],$_[1]"} };
+	my $map = $field->baseName;
+	return sub { $field->isWater(@_) && !$self->ground->dryAt($map, @_) };
 }
+
+sub knownDry { return $_[0]->ground->dryAt($field->baseName, @{ $_[1] }{qw(x y)}) }
 
 # OpenKore's field files and the server's map cache disagree on some water
 # cells, and only the server decides. Water Ball fails with cause 0 when the
@@ -139,11 +156,10 @@ sub water {
 # Returns the cell when it was newly marked.
 sub noteSkillFailed {
 	my ($self, $skillID, $cause) = @_;
-	return undef unless $char && $field && $cause == 0 && $skillID == Skill->new(handle => 'WZ_WATERBALL')->getIDN;
+	return undef unless $char && $field && defined $cause && $cause == 0
+		&& defined $skillID && $skillID == Skill->new(handle => 'WZ_WATERBALL')->getIDN;
 	my $cell = $char->position or return undef;
-	my $dry = $self->{dry}{ $field->baseName } ||= {};
-	return undef if $dry->{"$cell->{x},$cell->{y}"}++;
-	return $cell;
+	return $self->ground->markDry($field, $cell);
 }
 
 # The configured level, capped at the learned one.
@@ -154,10 +170,13 @@ sub wallLevel {
 }
 
 sub canCast {
-	my ($self, $level) = @_;
+	my ($self, $level, $afterLock, $withoutGemstone) = @_;
 	return 0 unless $level;
-	return 0 if $char->statusActive('EFST_POSTDELAY') || $char->statusActive('MG_SAFETYWALL_DELAY');
+	return 0 if $char->statusActive('EFST_HEALTHSTATE_SILENCE') || $char->statusActive('HEALTHSTATE_SILENCE');
+	return 0 if $char->statusActive('MG_SAFETYWALL_DELAY');
+	return 0 if !$afterLock && $self->postDelay;
 	return 0 if $char->{sp} < (Skill->new(handle => 'MG_SAFETYWALL')->getSP($level) || 0);
+	return 1 if $withoutGemstone || $char->statusActive('EFST_INTOABYSS');
 	my $gem = $char->inventory->getByNameID(BLUE_GEMSTONE);
 	return $gem && $gem->{amount} ? 1 : 0;
 }
@@ -172,14 +191,6 @@ sub move {
 	my ($self, $cell) = @_;
 	$char->move($cell->{x}, $cell->{y});
 	return;
-}
-
-sub _waterBallActive {
-	my ($self) = @_;
-	# Each hit extends the server's action lock, even after the last unit
-	# disappears. Storm Gust units share the type but have a nonzero range.
-	return 1 if time < ($self->{waterBallUntil} || 0);
-	return grep { !$_->{range} } _mySpells(WATER_BALL_UNIT);
 }
 
 sub _mySpells {

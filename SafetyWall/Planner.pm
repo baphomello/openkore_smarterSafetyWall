@@ -86,6 +86,10 @@ sub decide {
 	my $holding = $self->{pattern} eq 'hold' && $state->{holdStrip} && $placement->engaged($state);
 	return undef if !$holding && cellDistance($threat, $me) > $self->{dist};
 	my $current = $placement->currentWall($state);
+	if ($current && $state->{dryHere}) {
+		my $recovery = $self->_recoverDryCell($state, $current);
+		return $recovery if $recovery;
+	}
 	return $self->{hold}->decide($state, $current, $placement, $budget) if $self->{pattern} eq 'hold';
 	my $standing = $placement->canStand($state, $me);
 
@@ -94,9 +98,9 @@ sub decide {
 		return $placement->engaged($state) ? $placement->action('move', $wall, 'back onto my wall') : undef if $wall;
 		my $waterCell = $placement->betterWaterCell($state, $standing);
 		return $placement->action('move', $waterCell, 'reach more water') if $waterCell;
-		if (!$standing) {
+		if (!$placement->free($state, $me)) {
 			my $cell = $placement->bestStandingCell($state, sub { $placement->free($state, $_[0]) });
-			return $placement->action('move', $cell, 'reach a standing cell') if $cell;
+			return $cell ? $placement->action('move', $cell, 'reach a standing cell') : undef;
 		}
 		return $state->{canCast} ? $placement->action('wall', $me, 'wall under me') : undef;
 	}
@@ -123,6 +127,24 @@ sub decide {
 	return $placement->action('move', $spare, "step onto the next wall ($spent)") if $spare;
 	my $next = $canPrepare && $placement->nextCell($state, 0) or return undef;
 	return $placement->action('wall', $next, "new wall ($spent)");
+}
+
+sub _recoverDryCell {
+	my ($self, $state, $current) = @_;
+	my ($placement, $budget) = @$self{qw(placement budget)};
+	my $hold = $self->{pattern} eq 'hold';
+	my $radius = $hold ? 1 : STEP_RANGE;
+	my $wet = sub {
+		return cellDistance($_[0], $state->{me}) <= $radius && $state->{water}->(@{ $_[0] }{qw(x y)});
+	};
+	my $ready = $placement->ready($state, $radius, $wet);
+	return $placement->action('move', $ready, 'step off the dry cell onto a wet wall') if $ready;
+	return undef unless $state->{canCast};
+	my $cast = $state->{castSeconds} || 0;
+	my $covered = $hold ? $budget->lastsThrough($current, $state, $cast + SafetyWall::Planner::Budget::STEP_SECONDS)
+		: $budget->holds($current, $state, $cast);
+	my $next = $covered && $placement->nextCell($state, 1, $wet);
+	return $next ? $placement->action('wall', $next, 'replace the wall on the dry cell') : undef;
 }
 
 1;

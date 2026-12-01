@@ -21,7 +21,7 @@ sub cellsFor {
 }
 
 sub update {
-	my ($self, $state, $now) = @_;
+	my ($self, $state, $now, $chooseStrip) = @_;
 	return unless $state && $state->{planner}->pattern eq 'hold';
 	my $threat = $state->{threat};
 	my $hold = $self->_selection($state->{map}, $now);
@@ -30,7 +30,7 @@ sub update {
 		# An idle bystander must not overwrite the strip during a brief disappearance.
 		return if $hold && !$state->{engaged};
 		return if $threat->{distance} > $state->{planner}->distance;
-		$selected = $state->{planner}->holdStrip($state);
+		$selected = $chooseStrip->($state);
 		return unless @$selected;
 		$hold = $self->{selection} = { id => $threat->{id}, map => $state->{map}, cells => $selected,
 			starting => $state->{planner}->hasHoldAnchor ? 1 : 0 };

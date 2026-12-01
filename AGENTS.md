@@ -6,8 +6,8 @@ The [README](README.md) links to the user guides and
 
 ## Layout
 
-- `smarterSafetyWall.pl` and `smarterSafetyWall.txt` contain the entry point
-  and sample settings.
+- `smarterSafetyWall.pl` is the entry point. Copy `smarterSafetyWall.example.txt`
+  into the active OpenKore control folder as `smarterSafetyWall.txt`.
 - `SafetyWall/` contains the core modules. Inside it, `Kore/` adapts
   OpenKore actor data and `Planner/` implements placement and coverage
   decisions.
@@ -39,10 +39,18 @@ OpenKore loads `.pl` plugins up to one folder deep.
 
 ## Verification
 
-Run `prove -I. tests` with OpenKore's Perl. Run an individual case with
+Run `prove -I. tests` with OpenKore's Perl. On Windows, use `prove.bat` from the Perl distribution or `perl -S prove`
+from PowerShell. Run an individual case with
 `perl tests/<file>.t`. Cover edge cases and failures through the relevant
 module interface. Load the plugin through OpenKore to check hook wiring.
 Validate behavioral claims against an actual server and record the results.
+
+For a bug report or pull request, include the plugin and OpenKore revisions,
+server type, affected monster ID, relevant settings, and the expected and
+observed actions. Give the shortest sequence that reproduces the issue.
+For placement and timing bugs, include timestamps for the wall request,
+confirmation, finished step, and next skill. For reload bugs, record the
+command and the visible walls on each side of the reload.
 
 ## Commits
 

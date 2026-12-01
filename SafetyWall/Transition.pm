@@ -7,6 +7,7 @@ use SafetyWall::Planner::Budget ();
 
 use constant CONFIRMATION_GRACE => 2;
 use constant RETRY_DELAY => 3;
+use constant MAX_RETRY_DELAY => 24;
 
 sub new { return bless {}, $_[0] }
 
@@ -22,37 +23,65 @@ sub start {
 sub pending {
 	my ($self, $state, $now) = @_;
 	my $action = $self->{pending} or return undef;
-	my $arrived = $action->{type} eq 'wall'
-		? grep { _sameCell($_, $action) } @{ $state->{walls} }
-		: _sameCell($state->{me}, $action) && !$state->{walking};
-	if ($arrived) {
-		delete $self->{pending};
-		return undef;
-	}
-	if ($now >= $action->{until}) {
-		$self->_retryLater($now);
-		return undef;
-	}
+	return undef if $now >= $action->{until} || _arrived($state, $action);
 	return $action->{type};
 }
 
+sub advance {
+	my ($self, $state, $now) = @_;
+	my $action = $self->{pending} or return;
+	if (_arrived($state, $action)) {
+		delete $self->{pending};
+		delete $self->{retryDelay} if $action->{type} eq 'wall';
+	} elsif ($now >= $action->{until}) {
+		$self->_retryLater($action->{until});
+	}
+	return;
+}
+
 sub coolingOff {
-	my ($self, $now) = @_;
+	my ($self, $state, $now) = @_;
+	my $action = $self->{pending};
+	if ($action && $now >= $action->{until} && !_arrived($state, $action)) {
+		return $now < $action->{until} + $self->_nextDelay;
+	}
 	return $now < ($self->{retryAfter} || 0);
+}
+
+sub _arrived {
+	my ($state, $action) = @_;
+	return $action->{type} eq 'wall'
+		? scalar grep { _sameCell($_, $action) } @{ $state->{walls} }
+		: _sameCell($state->{me}, $action) && !$state->{walking};
+}
+
+sub requestedWallLevel {
+	my ($self, $wall, $now) = @_;
+	my $action = $self->{pending} or return;
+	return unless $action->{type} eq 'wall' && $now <= $action->{until} && _sameCell($wall, $action);
+	return $action->{level};
 }
 
 sub rejectWall {
 	my ($self, $now) = @_;
 	my $action = $self->{pending} or return;
-	$self->_retryLater($now) if $action->{type} eq 'wall';
-	return;
+	return unless $action->{type} eq 'wall';
+	$self->_retryLater($now);
+	return $action;
 }
 
 sub _retryLater {
 	my ($self, $now) = @_;
 	delete $self->{pending};
-	$self->{retryAfter} = $now + RETRY_DELAY;
+	$self->{retryDelay} = $self->_nextDelay;
+	$self->{retryAfter} = $now + $self->{retryDelay};
 	return;
+}
+
+sub _nextDelay {
+	my ($self) = @_;
+	my $delay = defined $self->{retryDelay} ? 2 * $self->{retryDelay} : RETRY_DELAY;
+	return $delay > MAX_RETRY_DELAY ? MAX_RETRY_DELAY : $delay;
 }
 
 sub _sameCell {

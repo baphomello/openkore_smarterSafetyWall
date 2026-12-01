@@ -33,8 +33,8 @@ sub finished {
 	# Damage from an older ground spell may be attributed to the caster.
 	# Only its location acknowledgement can complete a ground cast.
 	return unless $packet->{skillID} && $packet->{skillID} == $cast->{id} && $cast->{target} eq _target($packet);
-	delete $cast->{castUntil};
-	return;
+	return unless defined delete $cast->{castUntil};
+	return $cast->{id};
 }
 
 sub failed {

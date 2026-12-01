@@ -16,7 +16,9 @@ sub new {
 
 sub recordAttack {
 	my ($self, $now) = @_;
-	push @{ $self->{attackTimes} }, $now;
+	my $times = $self->{attackTimes};
+	_pruneAttacks($times, $now);
+	push @$times, $now;
 	return;
 }
 
@@ -52,8 +54,14 @@ sub lockSeconds {
 sub attackRate {
 	my ($self, $now) = @_;
 	my $times = $self->{attackTimes};
-	shift @$times while @$times && $now - $times->[0] > RATE_WINDOW;
+	_pruneAttacks($times, $now);
 	return @$times / RATE_WINDOW;
+}
+
+sub _pruneAttacks {
+	my ($times, $now) = @_;
+	shift @$times while @$times && $now - $times->[0] > RATE_WINDOW;
+	return;
 }
 
 1;

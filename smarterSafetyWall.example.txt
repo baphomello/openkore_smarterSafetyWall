@@ -1,4 +1,5 @@
 # Smarter Safety Wall settings in OpenKore config syntax. See docs/configuration.md.
+# Copy this file into the active control folder as smarterSafetyWall.txt.
 # Configure attacks and buffs in OpenKore's control/config.txt.
 
 # kite: step away from the monster, one wall at a time.
@@ -38,6 +39,8 @@ level
 # a Safety Wall cast when no wall is ready ahead. Other attack skills only
 # need the character on a wall.
 guard WZ_WATERBALL
+# Set guard none to disable cast-coverage checks for specific skills.
+# Use gemstone none if your equipment or server waives Blue Gemstones.
 
 # Replace this example ID with the ID column printed by OpenKore's ml command.
 # Set one block per monster ID with its pattern and attack budget.

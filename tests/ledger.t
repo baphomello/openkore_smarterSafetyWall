@@ -40,4 +40,10 @@ my ($hit) = @{ $skilled->walls(1) };
 is($hit->{attacks}, 2, 'a stopped skill counts as an attack');
 is($hit->{skillAttacks}, 1, 'and on its own; a skill that landed does not');
 
+my $adopted = SafetyWall::Ledger->new;
+$adopted->sync([{ id => 'prior', x => 4, y => 1, level => 10 }], 100, inherited => 1);
+is($adopted->walls(100)->[0]{age}, 25, 'a wall inherited at load starts halfway through its expected life');
+$adopted->sync([{ id => 'prior', x => 4, y => 1, level => 10 }], 103, inherited => 1);
+is($adopted->walls(103)->[0]{age}, 28, 'reloading does not restart the estimate for a previously adopted wall');
+
 done_testing;

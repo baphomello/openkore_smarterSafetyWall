@@ -13,6 +13,12 @@ $timing->recordAttack(4);
 is($timing->attackRate(5), 0.4, 'the five-second window includes its edge');
 is($timing->attackRate(6), 0.2, 'an old attack drops out of the rate');
 
+my $withoutTarget = SafetyWall::Timing->new;
+$withoutTarget->recordAttack($_) for 0 .. 1000;
+# Inspect retention before asking for a rate, since the query also prunes it.
+is(scalar @{ $withoutTarget->{attackTimes} }, 6, 'recording alone retains only the last five seconds');
+is($withoutTarget->attackRate(1000), 1.2, 'recording keeps the exact five-second boundary');
+
 is($timing->lockSeconds('spell'), 4, 'unmeasured spells reserve four seconds');
 $timing->sampleLock('spell', 10);
 $timing->sampleLock('spell', 12);

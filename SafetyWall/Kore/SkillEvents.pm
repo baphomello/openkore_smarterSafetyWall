@@ -9,12 +9,22 @@ use Log qw(message);
 
 our @EXPORT_OK = qw(skillHooks);
 
+use constant BASIC_FAILURE => 0;
+use constant POSITION_FAILURE => 26;
+
 sub skillHooks {
 	my ($kore, $name, $onDamage, $onWallFailure) = @_;
 	my $casts = $kore->castLock;
 	return (
-		['packet/skill_cast', sub { $casts->started($_[1], time) }],
-		['packet_skilluse', sub { $casts->finished($_[1]) }],
+		['packet/skill_cast', sub {
+			my $packet = $_[1];
+			$casts->started($packet, time);
+			$kore->noteVolleyCast($packet, ($packet->{wait} || 0) / 1000);
+		}],
+		['packet_skilluse', sub {
+			my $packet = $_[1];
+			$kore->noteVolleyCast($packet, 0) if $casts->finished($packet);
+		}],
 		['packet/skill_use', sub {
 			my $packet = $_[1];
 			$kore->noteSkillDamage($packet);
@@ -23,12 +33,15 @@ sub skillHooks {
 		['packet_skillfail', sub {
 			my ($id, $cause) = @{ $_[1] }{qw(skillID cause)};
 			$casts->failed($id);
-			return $onWallFailure->() if $kore->isWallSkill($id);
+			$kore->resetVolley if defined $id && $id == SafetyWall::Kore::WATER_BALL_SKILL();
+			return $onWallFailure->(defined $cause && ($cause == BASIC_FAILURE || $cause == POSITION_FAILURE))
+				if $kore->isWallSkill($id);
 			my $cell = $kore->noteSkillFailed($id, $cause) or return;
 			message sprintf("[%s] (%d, %d) is not water for the server; walls avoid it now\n", $name, $cell->{x}, $cell->{y}), 'info';
 		}],
 		['packet_castCancelled', sub {
 			my $id = $casts->cancelled($_[1]);
+			$kore->resetVolley if defined $id && $id == SafetyWall::Kore::WATER_BALL_SKILL();
 			$onWallFailure->() if $kore->isWallSkill($id);
 		}],
 	);

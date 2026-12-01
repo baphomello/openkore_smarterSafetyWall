@@ -26,8 +26,10 @@ pattern and attack budget.
 
 2. Enable `smarterSafetyWall` in `control/sys.txt`. With `loadPlugins 2`,
    append `smarterSafetyWall` to the comma-separated `loadPlugins_list`.
-3. Edit `plugins/smarterSafetyWall/smarterSafetyWall.txt`. Replace the ID in the
-   example monster block with one from the `ID` column of OpenKore's `ml` command.
+3. Copy `plugins/smarterSafetyWall/smarterSafetyWall.example.txt` to
+   `control/smarterSafetyWall.txt`. If OpenKore uses `--control`, use the
+   control folder for that profile. Replace the example monster ID with
+   the value from the `ID` column of OpenKore's `ml` command.
 
    ```text
    monster 1234 {
@@ -40,8 +42,8 @@ pattern and attack budget.
 4. Provide Safety Wall SP and Blue Gemstones, then start OpenKore. After
    editing the settings of a loaded plugin, run `plugin reload smarterSafetyWall`.
 
-If you have an existing `safetyWall` installation, see the
-[upgrade instructions](docs/configuration.md#upgrading-from-safetywall).
+For an existing settings file, see the
+[migration instructions](docs/configuration.md#migrating-existing-settings).
 
 ## Documentation
 
@@ -54,6 +56,7 @@ If you have an existing `safetyWall` installation, see the
 | [Architecture](docs/architecture.md) | Module responsibilities, the planning loop, and OpenKore integration |
 | [Development plan](docs/roadmap.md) | Validation status and planned improvements |
 | [Contributing](AGENTS.md) | Code conventions and how to run the tests |
+| [Changelog](CHANGELOG.md) | Changes available in development |
 
 ## License
 

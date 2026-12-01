@@ -2,18 +2,29 @@
 
 [Back to the README](../README.md)
 
-Edit `plugins/smarterSafetyWall/smarterSafetyWall.txt` and apply changes with
+Edit `control/smarterSafetyWall.txt` and apply changes with
 `plugin reload smarterSafetyWall`. Put global settings at the top level. Add one
 `monster` block per numeric ID. Use `ml` in OpenKore to find the
 `ID` column. The `#` column is the current list number, which changes as
 monsters enter and leave sight.
 
-## Upgrading from `safetyWall`
+Reloading settings preserves the observations of walls still visible on the
+same map. Restart OpenKore after updating the plugin's Perl modules.
 
-Stop OpenKore and save a copy of your existing `safetyWall.txt` before
-updating. Put its settings in `smarterSafetyWall.txt` next to
-`smarterSafetyWall.pl`. In `control/sys.txt`, replace `safetyWall` with
-`smarterSafetyWall` in any `loadPlugins_list` or `skipPlugins_list` entries.
+## Migrating existing settings
+
+1. Save a copy of your existing `plugins/smarterSafetyWall/smarterSafetyWall.txt`
+   or `safetyWall.txt` before updating.
+2. Copy its settings to `smarterSafetyWall.txt` in the active OpenKore
+   control folder. OpenKore searches configured control folders in order.
+3. If upgrading from `safetyWall`, rename its entries in `loadPlugins_list`
+   or `skipPlugins_list` in `control/sys.txt` to `smarterSafetyWall`.
+4. Start OpenKore, or reload the plugin if you only moved its settings file.
+
+The active control file takes priority. During migration, an existing
+`smarterSafetyWall.txt` beside the plugin still loads with a console message
+showing where to move it. The console identifies invalid settings by name
+and, where applicable, by monster ID.
 Keep one installed copy of the plugin, then start OpenKore.
 
 ## Global settings
@@ -27,7 +38,8 @@ Keep one installed copy of the plugin, then start OpenKore.
 | `secondsBeforeExpiry` | `4` | Extra seconds reserved beyond the step when judging a `kite` or `around` wall's expiration. |
 | `spareHits` | `2` | Extra attacks reserved beyond the expected attacks during the step. |
 | `level` | Learned level | Safety Wall level to request, capped at the character's learned level. |
-| `guard` | `WZ_WATERBALL` | Comma-separated skill handles that need enough protection for their cast or volley. |
+| `guard` | `WZ_WATERBALL` | Comma-separated skill handles that need enough protection for their cast or volley. Use `none` to disable the coverage check. |
+| `gemstone` | `auto` | Checks for Blue Gemstones and recognizes Into the Abyss. Use `none` when equipment or server rules waive the reagent. |
 
 ## Monster profiles
 
@@ -123,10 +135,10 @@ processes its result.
 
 ### eventMacro integration
 
-For a Lord of Vermilion macro, add `Eval $SafetyWall::Plugin::wallCovers`
-as a condition. The variable estimates wall coverage using Lord of
-Vermilion's measured cast lock. Choose macro actions and encounter
-objectives in your own
+For a Lord of Vermilion macro, use
+`Eval SafetyWall::Plugin::covers('WZ_VERMILION')` as a condition. Supply the
+OpenKore handle when checking a different skill. Choose macro actions and
+encounter objectives in your own
 [eventMacro configuration](https://github.com/OpenKore/openkore/tree/master/plugins/eventMacro).
 The condition is evaluated when the macro checks it. The `sl` command
 schedules a separate task, so coverage can change before the cast starts.

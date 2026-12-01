@@ -59,6 +59,11 @@ is_action($around->(me => { x => 5, y => 4 }, threat => { x => 5, y => 3 }, wall
 	'wall', { x => 5, y => 4 }, 'without a footing rule any walkable cell will do');
 my $dryHere = sub { my ($x, $y) = @_; return tile($x, $y) eq '~' && !($x == 3 && $y == 1) };
 is($kite->(footing => $dryHere), undef, 'a fresh wall without footing does not get a replacement early');
+my $afterWaterFailure = $aroundWater->(me => { x => 2, y => 4 }, dryHere => 1,
+	footing => undef, water => sub { $poolWater->(@_) && !($_[0] == 2 && $_[1] == 4) },
+	walls => [wall(2, 4, age => 2)]);
+is_action($afterWaterFailure, 'wall', { x => 4, y => 4 },
+	'a server-confirmed dry cell can get an early wet replacement');
 my $wetReplacement = $kite->(footing => $dryHere, walls => [wall(3, 1, age => 25)]);
 is_action($wetReplacement, 'wall', { x => 4, y => 1 }, 'a wall on a dry cell gets a successor with footing');
 like($wetReplacement->{reason}, qr/with footing/, 'and says why');

@@ -1,10 +1,8 @@
 package SafetyWall::Ledger;
 
-# How long each of my Safety Walls has been up and how many attacks it has
-# taken. The server never says when a wall blocks a hit (a blocked hit and a
-# dodge arrive as the same zero-damage packet), so every zero-damage attack
-# received while standing on a wall counts against it. Damage that lands
-# while on a wall is ranged or magic, which the wall does not stop.
+# An ordinary zero-damage result may be a blocked hit or a dodge, so the
+# ledger conservatively counts both on the standing cell. The encounter
+# filters explicit Lucky Dodge packets before they reach this ledger.
 #
 # A monster skill the wall stops (Mammonite, Magnum Break...) hits much harder
 # than a normal attack and drains the wall's damage pool (Renewal) in one go,
@@ -15,6 +13,8 @@ package SafetyWall::Ledger;
 use strict;
 use warnings;
 
+use constant INHERITED_AGE_PER_LEVEL => 2.5;
+
 sub new {
 	my ($class) = @_;
 	return bless { walls => {} }, $class;
@@ -22,10 +22,18 @@ sub new {
 
 # $current: [{id, x, y, level}], every wall of mine that is up now.
 sub sync {
-	my ($self, $current, $now) = @_;
+	my ($self, $current, $now, %options) = @_;
 	my %up = map { $_->{id} => 1 } @$current;
 	delete @{ $self->{walls} }{ grep { !$up{$_} } keys %{ $self->{walls} } };
-	$self->{walls}{ $_->{id} } ||= { %$_, placedAt => $now, attacks => 0, skillAttacks => 0 } for @$current;
+	for my $wall (@$current) {
+		if (my $observed = $self->{walls}{ $wall->{id} }) {
+			$observed->{level} = $wall->{level} if $wall->{level};
+			next;
+		}
+		my $level = $wall->{level} || ($options{missingLevel} && $options{missingLevel}->($wall)) || 1;
+		$self->{walls}{ $wall->{id} } = { %$wall, level => $level, firstSeen => $now,
+			inherited => $options{inherited}, attacks => 0, skillAttacks => 0 };
+	}
 	return;
 }
 
@@ -41,7 +49,10 @@ sub attacked {
 # [{id, x, y, level, age, attacks, skillAttacks}] for every wall up.
 sub walls {
 	my ($self, $now) = @_;
-	return [ map { { %$_, age => $now - $_->{placedAt} } } values %{ $self->{walls} } ];
+	return [ map {
+		my $priorAge = $_->{inherited} ? INHERITED_AGE_PER_LEVEL * $_->{level} : 0;
+		+{ %$_, age => $now - $_->{firstSeen} + $priorAge }
+	} values %{ $self->{walls} } ];
 }
 
 1;

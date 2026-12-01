@@ -4,9 +4,8 @@
 
 ## Completed in the current review
 
-- The local lab harness puts its profile at
-  `plugins/smarterSafetyWall/smarterSafetyWall.txt`. Installation checks
-  cover the standard and cistern profiles and reject an incompatible
+- The local lab harness puts its profile at `control/smarterSafetyWall.txt`.
+  Installation checks cover the standard and cistern profiles and reject an incompatible
   plugin checkout before startup.
 - When protection or a viable defensive action is unavailable, the
   OpenKore hooks permit normal combat and routing. Rejected and overdue
@@ -35,19 +34,66 @@
   replacement. The replacement was visible 5.79 seconds before arrival.
   Water Ball began 0.06 seconds after arrival and its first hit landed
   1.37 seconds after arrival. The character defeated the boss.
+- A wall confirmed without a level inherits the matching pending request's
+  level. A settings reload preserves visible walls and their observed age
+  and attacks. The five-second attack history is pruned on receipt, and
+  explicit Lucky Dodges contribute to the rate without wearing down a wall.
+  A local OpenKore run confirmed that a live level 7 wall retained its
+  inferred level, age and attack count through a settings reload after an
+  omitted level and controlled attack events were simulated.
+- Placement avoids occupied Safety Wall and Pneuma cells and temporarily
+  excludes cells rejected by the server. Water-aware placement can prepare
+  an early replacement on a wet cell after a dry-cell failure. The lab
+  confirmed both footprints using units cast by another character.
+- Settings live in the active OpenKore control folder. The plugin reports
+  invalid settings and directs existing users to the migration path. The
+  contribution guide lists the test command and reproduction details.
+- A full Hard Cisterna run from the control folder cleared the boss with
+  330 Flee and `hits 100`. The Wizard completed a wall swap and began the
+  next Storm Gust 0.03 seconds after arrival.
+- A live, isolated rAthena fixture sent a 42-byte `09CA` containing two
+  Storm Gust ground units. The test emitter deliberately grouped the units.
+  OpenKore registered both and called `packet_areaSpell` only for the last.
+  Replaying the captured bytes confirmed the failure on the current
+  receiver and passed with a local candidate that notifies once per unit
+  in packet order after registering the full batch.
+- A full Hard Cisterna run with 330 Flee and `hits 100` cleared the boss
+  and measured one wall replacement. The wall request entered the queue
+  364 ms after Water Ball released the lock. It reached the wire 30 ms
+  later and was confirmed after another 239 ms. The planner waited
+  10.045 s for the movement window, then took 219 ms from queuing the step
+  to arrival. The next Storm Gust lock began 95 ms after arrival.
+- The plugin now plans in `AI_start`, responds when a lock clears and
+  reuses matching decisions across hooks in the same cycle. In a dry-map
+  fixture with the same four hook calls, searches dropped from four to
+  one per cycle. The plugin tracks Water Ball through its cast and hits.
+- Settings reloads keep the active encounter when validation fails.
+  Persistent failures leave longer intervals for ordinary combat before
+  the next wall attempt. EventMacro can query coverage by skill handle.
+- A full Hard Cisterna run in XKore 1 at 330 Flee and `hits 100` cleared the
+  boss. One replacement was sent 0.6 ms after it entered the queue and
+  was confirmed after 282 ms. The step took 170 ms and Water Ball began
+  94 ms after arrival. The replacement was confirmed 16.4 s before the
+  step was queued. The trace recorded at most one placement decision
+  per active decision cycle in that run.
+- The batched notification fix has an independent
+  [OpenKore pull request](https://github.com/OpenKore/openkore/pull/4595).
+
+- A full XKore 1 run against Ancient Golden Thief Bug 3975 used 1,200,000
+  HP, Fire 2, and the 330 Flee Wizard. The boss died 295 seconds after
+  the first wall request. Ten complete swaps gave median times of 293 ms
+  from send to confirmation, 197 ms from step to arrival, and 64 ms
+  from arrival to the next offensive cast. A settings reload with an
+  invalid key preserved the same active encounter and standing wall.
+- A separate visible practice run used a fixed hold anchor and Storm Gust
+  with Water Ball disabled. Suppressing the first wall let OpenKore begin
+  its next offensive cast after 2.60 s and restored protection after 6.79 s.
+  The server confirmed 300 seconds of Mystical Amplification after the
+  lab simulated loss of the client's active status inside the arena.
 
 ## Next
 
-1. Improve wall observation across packet formats and reloads. Correlate
-   a confirmed wall with the requested level when its packet omits the
-   level. Define which ledger observations survive a settings reload
-   and bound attack history when no target is active.
-2. Move user settings to the OpenKore control folder with an explicit
-   migration path. Add validation messages for invalid configuration.
-   Record the test command and the issue reproduction details in the
-   contribution guide.
-
-Measure lock release, wall request, wall confirmation, and arrival before
-changing the decision interval or introducing a placement cache. Evaluate
-the upstream `packet_areaSpell` notification separately with a real
-multi-unit packet and a regression test.
+Repeat the timing measurement across several swaps, maps and profiles.
+Record the gap from lock release to eligibility and how long each prepared
+wall stands unused. Capture a natively batched `09CA` to establish where
+the upstream issue occurs outside the controlled fixture.

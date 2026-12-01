@@ -108,8 +108,11 @@ sub decide {
 		return $cell ? $placement->action('move', $cell, 'reach the map wall for hold') : undef;
 	}
 	return undef if $anchor && !_onHoldStrip($state, $me);
-	return undef if $current || !$state->{canCast} || !$state->{walkable}->(@$me{qw(x y)});
-	return undef unless $self->_hasWallDistance($state, $me);
+	return undef if $current || !$state->{canCast};
+	if (!$placement->free($state, $me)) {
+		my $next = @$strip && bestCell($me, 1, sub { $placement->free($state, $_[0]) });
+		return $next ? $placement->action('wall', $next, 'prepare a free wall in the hold strip') : undef;
+	}
 	return $placement->action('wall', $me, 'wall under me');
 }
 
