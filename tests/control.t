@@ -34,6 +34,7 @@ subtest 'a locked character still needs coverage when a replacement is viable' =
 	ok(hook('checkSelfCondition', { prefix => 'useSelf_skill_0', return => 1 }), 'ordinary Heal remains available');
 	$Globals::char->{gems} = 0;
 	ok(attackAllowed(), 'combat remains available when the wall cannot be replaced');
+	done_testing;
 };
 
 subtest 'Water Ball lock comes from its own cast and damage' => sub {
@@ -57,6 +58,7 @@ subtest 'Water Ball lock comes from its own cast and damage' => sub {
 	hook('packet/skill_use', { sourceID => 'char', targetID => 'boss', skillID => 86, src_speed => 420 });
 	hook('Network::Receive::map_changed');
 	is($kore->lockingSkill, undef, 'changing maps drops the previous volley');
+	done_testing;
 };
 
 subtest 'defense runs before the automatic attack phase when a lock clears' => sub {
@@ -73,6 +75,7 @@ subtest 'defense runs before the automatic attack phase when a lock clears' => s
 	hook('AI_start', {state => 2});
 	is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL',
 		'the wall is queued on the first unlocked cycle');
+	done_testing;
 };
 
 subtest 'the same protection calculation is shared across a single AI cycle' => sub {
@@ -94,6 +97,7 @@ subtest 'the same protection calculation is shared across a single AI cycle' => 
 	$now += 1;
 	hook('AI_start');
 	is($decisions, 2, 'the next cycle uses a fresh plan');
+	done_testing;
 };
 
 subtest 'repeated server rejections leave longer windows for ordinary combat' => sub {
@@ -117,6 +121,7 @@ subtest 'repeated server rejections leave longer windows for ordinary combat' =>
 	$now += 3.1;
 	hook('AI_start');
 	is(AI::action(), 'skill_use', 'defense retries once the longer delay expires');
+	done_testing;
 };
 
 subtest 'manual client movement and explicit coverage queries coexist' => sub {
@@ -137,6 +142,7 @@ subtest 'manual client movement and explicit coverage queries coexist' => sub {
 	ok(!SafetyWall::Plugin::covers('WZ_STORMGUST'), 'removing the wall invalidates the coverage query immediately');
 	$plugin->unload;
 	ok(SafetyWall::Plugin::covers('WZ_STORMGUST'), 'the macro may proceed after the plugin is unloaded');
+	done_testing;
 };
 
 subtest 'a guarded Water Ball waits for the wet replacement' => sub {
@@ -155,6 +161,7 @@ subtest 'a guarded Water Ball waits for the wet replacement' => sub {
 	$now += .2;
 	hook('AI_start');
 	is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL', 'a wet replacement is queued');
+	done_testing;
 };
 
 subtest 'persistent coverage denials warn without changing combat rules' => sub {
@@ -190,6 +197,7 @@ subtest 'persistent coverage denials warn without changing combat rules' => sub 
 	hook('packet_attack', $miss) for 1 .. 10;
 	ok(!attackAllowed(), 'the guard still applies when pressure returns');
 	is(scalar $notices->(), 2, 'a new wait starts quietly after coverage recovers');
+	done_testing;
 };
 
 done_testing;

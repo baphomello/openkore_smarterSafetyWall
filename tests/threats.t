@@ -28,6 +28,7 @@ subtest 'a closer idle listed monster does not displace the active threat' => su
 	push @$Globals::monstersList, bless { ID => 'idle', nameID => 3976, x => 6, y => 9 }, 'SafetyWallTest::Actor';
 	ok(!attackAllowed(), 'the attack waits for protection against the boss six cells away');
 	ok(!routeAllowed(), 'the attack route also waits');
+	done_testing;
 };
 
 subtest 'hold retains its cells through brief loss of the same actor' => sub {
@@ -67,6 +68,7 @@ subtest 'hold retains its cells through brief loss of the same actor' => sub {
 	$now += .2;
 	hook('AI_start');
 	is($selections->(), 4, 'death always clears the strip');
+	done_testing;
 };
 
 done_testing;

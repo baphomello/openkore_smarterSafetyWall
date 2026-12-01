@@ -45,6 +45,7 @@ subtest 'a confirmed wall can inherit the level of its own request' => sub {
 	$encounter->sync(103);
 	%levels = map { $_->{id} => $_->{level} } @{ $encounter->state(103)->{walls} };
 	is($levels{ours}, 8, 'an explicit server level takes precedence');
+	done_testing;
 };
 
 subtest 'an expired request can no longer supply a wall level' => sub {
@@ -56,6 +57,7 @@ subtest 'an expired request can no longer supply a wall level' => sub {
 	observeWall('late', $action->{x}, $action->{y});
 	$encounter->sync(110);
 	is($encounter->state(110)->{walls}[0]{level}, 1, 'an unmatched observation uses the conservative fallback');
+	done_testing;
 };
 
 subtest 'reloading settings preserves the age of a wall already observed' => sub {
@@ -73,6 +75,7 @@ subtest 'reloading settings preserves the age of a wall already observed' => sub
 	hook('AI_start');
 	is(AI::action(), 'move', 'after reload the expiring wall is still replaced');
 	is_deeply(AI::args(), { x => 5, y => 8 }, 'the step uses the confirmed replacement');
+	done_testing;
 };
 
 subtest 'reloading settings keeps attacks already taken by a wall' => sub {
@@ -90,6 +93,7 @@ subtest 'reloading settings keeps attacks already taken by a wall' => sub {
 	hook('AI_start');
 	is(AI::action(), 'move', 'the attack budget still requires a step after reload');
 	is_deeply(AI::args(), { x => 5, y => 8 }, 'the step uses the confirmed replacement');
+	done_testing;
 };
 
 subtest 'Lucky Dodge leaves the wall budget available' => sub {
@@ -110,6 +114,7 @@ subtest 'Lucky Dodge leaves the wall budget available' => sub {
 	$now += 6;
 	hook('AI_start');
 	is(AI::action(), 'move', 'ordinary zero-damage packets can still exhaust the attack budget');
+	done_testing;
 };
 
 subtest 'an invalid settings reload keeps the active protection and pending request' => sub {
@@ -133,6 +138,7 @@ subtest 'an invalid settings reload keeps the active protection and pending requ
 	$now += 1;
 	hook('AI_start');
 	ok(hook('checkSelfCondition', {prefix => 'attackSkillSlot_0', return => 1}), 'the original protection can still be confirmed');
+	done_testing;
 };
 
 done_testing;

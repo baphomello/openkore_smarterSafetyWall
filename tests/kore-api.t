@@ -43,6 +43,7 @@ subtest 'startup with an older OpenKore refuses only the plugin' => sub {
 	ok($plugin->load, 'the plugin starts when the movement API is available');
 	like(join('', messages()), qr/\[smarterSafetyWall\] 0\.1\.0-beta:/, 'the startup log identifies the beta');
 	$plugin->unload;
+	done_testing;
 };
 
 done_testing;

@@ -28,6 +28,7 @@ subtest "other players' ground units prevent overlapping wall placement" => sub 
 	my $cell = AI::args() || { x => 5, y => 9 };
 	ok(cellDistance($cell, { x => 4, y => 8 }) > 1, 'the target cell clears the full Pneuma footprint');
 	ok(cellDistance($cell, { x => 6, y => 7 }) > 0, 'the target cell clears the nearby Safety Wall');
+	done_testing;
 };
 
 subtest 'a reported Water Ball failure recovers while the first wall is usable' => sub {
@@ -46,6 +47,7 @@ subtest 'a reported Water Ball failure recovers while the first wall is usable' 
 	my $cell = AI::args() || { x => 5, y => 9 };
 	ok(cellDistance($cell, { x => 5, y => 9 }) > 0 && $Globals::field->isWater(@$cell{qw(x y)}),
 		'the replacement uses a different water cell');
+	done_testing;
 };
 
 subtest 'a location failure makes the next attempt use a different cell' => sub {
@@ -60,6 +62,7 @@ subtest 'a location failure makes the next attempt use a different cell' => sub 
 	$now += 4;
 	hook('AI_start');
 	is(AI::action(), 'move', 'the plugin avoids the rejected standing cell after retry delay');
+	done_testing;
 };
 
 subtest 'the plugin yields to OpenKore while standing on another caster wall' => sub {
@@ -84,6 +87,7 @@ subtest 'the plugin yields to OpenKore while standing on another caster wall' =>
 		hook('AI_start');
 		is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL', "$pattern resumes wall placement after removal");
 	}
+	done_testing;
 };
 
 done_testing;

@@ -55,6 +55,7 @@ subtest 'control settings have priority with a legacy migration path' => sub {
 	unlink $legacy or die $!;
 	eval { SafetyWall::Settings->locate($folder) };
 	like($@, qr/copy .*smarterSafetyWall\.example\.txt/i, 'a fresh install points to the sample');
+	done_testing;
 };
 
 my $noGuard = loadSettings({guard => 'none', gemstone => 'none'});

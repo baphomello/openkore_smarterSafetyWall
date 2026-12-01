@@ -42,12 +42,14 @@ subtest 'OpenKore can continue an engagement without Blue Gemstones' => sub {
 	ok(routeAllowed(), 'the attack route is allowed');
 	hook('AI_start');
 	is(AI::action(), 'route', 'the attack route stays in the queue');
+	done_testing;
 };
 
 subtest 'the hooks tolerate a skill slot without a configured identifier' => sub {
 	beginEncounter(char => { gems => 0 });
 	delete $Globals::config{attackSkillSlot_0};
 	ok(attackAllowed(), 'the empty slot does not interrupt OpenKore');
+	done_testing;
 };
 
 subtest 'an unreachable hold anchor does not block combat' => sub {
@@ -59,6 +61,7 @@ subtest 'an unreachable hold anchor does not block combat' => sub {
 	ok(routeAllowed(), 'the attack route is allowed');
 	hook('AI_start');
 	is(AI::action(), '', 'no wall is attempted outside the hold conditions');
+	done_testing;
 };
 
 subtest 'OpenKore can wait for a wall the plugin can actually cast' => sub {
@@ -67,6 +70,7 @@ subtest 'OpenKore can wait for a wall the plugin can actually cast' => sub {
 	ok(!attackAllowed(), 'the attack skill waits for protection');
 	hook('AI_start');
 	is(AI::args()->{skillHandle}, 'MG_SAFETYWALL', 'the plugin queues the wall');
+	done_testing;
 };
 
 subtest 'an unconfirmed wall releases combat after the cast window' => sub {
@@ -88,6 +92,7 @@ subtest 'an unconfirmed wall releases combat after the cast window' => sub {
 	$now += 4;
 	hook('AI_start');
 	is(AI::args()->{skillHandle}, 'MG_SAFETYWALL', 'protection can be attempted again after the retry delay');
+	done_testing;
 };
 
 subtest 'a rejected wall releases combat before its deadline' => sub {
@@ -98,6 +103,7 @@ subtest 'a rejected wall releases combat before its deadline' => sub {
 	hook('packet_skillfail', { skillID => 12, cause => 0 });
 	ok(attackAllowed(), 'combat can continue after the server rejects the wall');
 	ok(routeAllowed(), 'walking can continue after the rejection');
+	done_testing;
 };
 
 subtest 'an unprotected approach does not take over without cast resources' => sub {
@@ -108,6 +114,7 @@ subtest 'an unprotected approach does not take over without cast resources' => s
 	);
 	hook('AI_start');
 	is(AI::action(), '', 'the plugin leaves the approach to OpenKore');
+	done_testing;
 };
 
 subtest 'an existing replacement remains usable without cast resources' => sub {
@@ -116,6 +123,7 @@ subtest 'an existing replacement remains usable without cast resources' => sub {
 	hook('AI_start');
 	is(AI::action(), 'move', 'takes the step onto an already confirmed wall');
 	is_deeply(AI::args(), { x => 5, y => 8 }, 'the step goes to the protected cell');
+	done_testing;
 };
 
 subtest 'the plugin leaves a previously sent skill in the OpenKore queue' => sub {
@@ -124,6 +132,7 @@ subtest 'the plugin leaves a previously sent skill in the OpenKore queue' => sub
 	@Globals::ai_seq_args = ({ skillHandle => 'AL_TELEPORT', skill_used => 1 });
 	hook('AI_start');
 	is(AI::args()->{skillHandle}, 'AL_TELEPORT', 'the already sent skill keeps its place until OpenKore processes it');
+	done_testing;
 };
 
 subtest 'a previous ground spell hit cannot unlock a new cast' => sub {
@@ -141,6 +150,7 @@ subtest 'a previous ground spell hit cannot unlock a new cast' => sub {
 	hook('packet_skilluse', { sourceID => 'char', targetID => '', skillID => 89 });
 	hook('AI_start');
 	is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL', 'the wall is queued when the cast completes');
+	done_testing;
 };
 
 subtest 'a server cancellation releases the interrupted wall immediately' => sub {
@@ -153,6 +163,7 @@ subtest 'a server cancellation releases the interrupted wall immediately' => sub
 	hook('packet_castCancelled', { sourceID => 'char' });
 	ok(attackAllowed(), 'the actual wall cancellation releases combat');
 	ok(routeAllowed(), 'the actual wall cancellation releases the route');
+	done_testing;
 };
 
 subtest 'a completed instant cast can still have an action animation' => sub {
@@ -168,6 +179,7 @@ subtest 'a completed instant cast can still have an action animation' => sub {
 	$now += .16;
 	hook('AI_start');
 	is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL', 'the wall can be queued after the animation');
+	done_testing;
 };
 
 subtest 'ordinary OpenKore walking does not veto an unguarded self skill' => sub {
@@ -175,6 +187,7 @@ subtest 'ordinary OpenKore walking does not veto an unguarded self skill' => sub
 	confirmWall(5, 9);
 	hook('AI_start');
 	ok(selfSkillAllowed(), 'a self skill stays available during ordinary walking');
+	done_testing;
 };
 
 subtest 'a defensive step preserves self skills and delays attacks until arrival' => sub {
@@ -190,6 +203,7 @@ subtest 'a defensive step preserves self skills and delays attacks until arrival
 	AI::dequeue();
 	$Globals::char->{walking} = 0;
 	ok(attackAllowed(), 'the attack can start after reaching the wall');
+	done_testing;
 };
 
 subtest 'protection failure is reported without repeating it every cycle' => sub {
@@ -202,6 +216,7 @@ subtest 'protection failure is reported without repeating it every cycle' => sub
 	hook('AI_start');
 	is(scalar(grep { /protection unavailable.*OpenKore/i } messages()), 1,
 		'only one notice is logged during repeated unprotected cycles');
+	done_testing;
 };
 
 done_testing;
