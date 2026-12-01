@@ -41,6 +41,10 @@ Keep one installed copy of the plugin, then start OpenKore.
 | `guard` | `WZ_WATERBALL` | Comma-separated skill handles that need enough protection for their cast or volley. Use `none` to disable the coverage check. |
 | `gemstone` | `auto` | Checks for Blue Gemstones and recognizes Into the Abyss. Use `none` when equipment or server rules waive the reagent. |
 
+The beta supports solo wall management. When the character is already
+standing on another caster's Safety Wall, OpenKore keeps control until the
+character moves or the wall disappears.
+
 ## Monster profiles
 
 | Key | Default | Behavior |

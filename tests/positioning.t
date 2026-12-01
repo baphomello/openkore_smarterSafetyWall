@@ -21,12 +21,13 @@ sub groundUnit {
 
 subtest "other players' ground units prevent overlapping wall placement" => sub {
 	beginEncounter();
-	groundUnit('party-wall', 126, 'party', 5, 9);
+	groundUnit('party-wall', 126, 'party', 6, 7);
 	groundUnit('pneuma', 133, 'party', 4, 8);
 	hook('AI_start');
 	is(AI::action(), 'move', 'an occupied standing cell requires a different position');
 	my $cell = AI::args() || { x => 5, y => 9 };
 	ok(cellDistance($cell, { x => 4, y => 8 }) > 1, 'the target cell clears the full Pneuma footprint');
+	ok(cellDistance($cell, { x => 6, y => 7 }) > 0, 'the target cell clears the nearby Safety Wall');
 };
 
 subtest 'a reported Water Ball failure recovers while the first wall is usable' => sub {
@@ -59,6 +60,30 @@ subtest 'a location failure makes the next attempt use a different cell' => sub 
 	$now += 4;
 	hook('AI_start');
 	is(AI::action(), 'move', 'the plugin avoids the rejected standing cell after retry delay');
+};
+
+subtest 'the plugin yields to OpenKore while standing on another caster wall' => sub {
+	my $now = 100;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = sub { $now };
+	for my $pattern (qw(around kite hold)) {
+		my %settings = (pattern => $pattern);
+		$settings{monster_0_holdAnchor} = '5 9' if $pattern eq 'hold';
+		beginEncounter(\%settings);
+		groundUnit('party-wall', 126, 'party', 5, 9);
+		hook('AI_start');
+		is(AI::action(), '', "$pattern keeps the current standing cell");
+		ok(hook('checkSelfCondition', { prefix => 'attackSkillSlot_0', return => 1 }),
+			"$pattern leaves attack selection to OpenKore");
+		ok(!hook('route_before_move', { args => { attackID => 'boss' }, return => 0 }),
+			"$pattern leaves ordinary routes to OpenKore");
+		ok(!SafetyWall::Plugin::covers('WZ_WATERBALL'), "$pattern does not claim coverage for a long cast");
+
+		delete $Globals::spells{'party-wall'};
+		$now += .2;
+		hook('AI_start');
+		is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL', "$pattern resumes wall placement after removal");
+	}
 };
 
 done_testing;

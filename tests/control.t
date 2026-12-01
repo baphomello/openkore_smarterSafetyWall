@@ -157,4 +157,39 @@ subtest 'a guarded Water Ball waits for the wet replacement' => sub {
 	is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL', 'a wet replacement is queued');
 };
 
+subtest 'persistent coverage denials warn without changing combat rules' => sub {
+	my $now = 95.25;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = sub { $now };
+	loadPlugin(settings => { monster_0_pattern => 'around', monster_0_hits => 11 });
+	my $miss = { sourceID => 'boss', targetID => 'char', dmg => 0,
+		type => Network::PacketParser::ACTION_ATTACK_LUCKY() };
+	for (1 .. 10) {
+		hook('packet_attack', $miss);
+		$now += .5;
+	}
+	$now -= .25;
+	$Globals::spells{wall} = { ID => 'wall', sourceID => 'char', type => 0x7e,
+		pos => { x => 5, y => 9 }, lvl => 10 };
+	hook('AI_start');
+	my $notices = sub { return grep { /Guard delayed/ } messages() };
+	my $denied = !attackAllowed();
+	is(scalar $notices->(), 0, 'the first denial is quiet');
+	for (1 .. 22) {
+		$now += .25;
+		hook('packet_attack', $miss);
+		$now += .25;
+		$denied = 0 if attackAllowed();
+	}
+	ok($denied, 'a fresh wall does not cover Water Ball at this attack rate');
+	my @notices = $notices->();
+	is(scalar @notices, 2, 'one notice per five seconds of repeated denials');
+	like($notices[0], qr/WZ_WATERBALL.*4\.00 s.*2\.00 attacks\/s/, 'notice names the skill and gives the estimated lock and rate');
+	$now += 6;
+	ok(attackAllowed(), 'the existing wall covers the cast when the attack rate falls');
+	hook('packet_attack', $miss) for 1 .. 10;
+	ok(!attackAllowed(), 'the guard still applies when pressure returns');
+	is(scalar $notices->(), 2, 'a new wait starts quietly after coverage recovers');
+};
+
 done_testing;

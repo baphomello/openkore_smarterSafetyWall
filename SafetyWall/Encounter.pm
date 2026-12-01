@@ -110,6 +110,7 @@ sub engagedNearby {
 
 sub nextAction {
 	my ($self, $state, $now, $afterLock) = @_;
+	return undef if $state->{foreignWall};
 	return undef if $self->pendingAction($state, $now) || $self->{transition}->coolingOff($state, $now);
 	my $kore = $self->{kore};
 	my $level = $kore->wallLevel($self->{settings}{level});
@@ -124,6 +125,7 @@ sub nextAction {
 
 sub canProtect {
 	my ($self, $state, $now) = @_;
+	return 0 if $state->{foreignWall};
 	return 1 if $self->pendingAction($state, $now) || $state->{planner}->currentWallReady($state);
 	return $self->nextAction($state, $now, 1) ? 1 : 0;
 }
@@ -133,6 +135,7 @@ sub shouldReportUnavailable {
 	my ($self, $state, $now) = @_;
 	return 0 if $now < ($self->{nextUnavailableNotice} || 0);
 	return 0 unless $self->engagedNearby($state);
+	return 0 if $state->{foreignWall};
 	return 0 if $self->pendingAction($state, $now) || $state->{planner}->currentWallReady($state);
 	$self->{nextUnavailableNotice} = $now + UNAVAILABLE_NOTICE_INTERVAL;
 	return 1;
@@ -185,11 +188,13 @@ sub state {
 	my $profile = $self->{settings}{monsters}{ $threat->{nameID} };
 	my $water = ($self->{settings}{waterOnly} || $profile->{planner}->prefersWater) ? $kore->water : undef;
 	my $me = $kore->me;
+	my $walking = $kore->walking;
 	return {
 		planner    => $profile->{planner},
 		holdStrip  => scalar $self->{hold}->cellsFor($map, $threat->{id}, $now),
 		me         => $me,
-		walking    => $kore->walking,
+		walking    => $walking,
+		foreignWall => !$walking && $kore->ground->foreignWallAt($me),
 		threat     => $threat,
 		engaged    => $threat->{engaged},
 		map        => $map,

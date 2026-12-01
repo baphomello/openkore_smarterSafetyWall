@@ -9,6 +9,7 @@ use Log qw(message error);
 use Network::PacketParser qw(ACTION_ATTACK_LUCKY);
 use Plugins;
 use Scalar::Util qw(weaken);
+use Utils ();
 
 use SafetyWall::Encounter;
 use SafetyWall::Gate;
@@ -17,6 +18,7 @@ use SafetyWall::Kore::SkillEvents qw(skillHooks);
 use SafetyWall::Settings;
 
 use constant DECISION_INTERVAL => 0.15;
+use constant RELEASE_VERSION => '0.1.0-beta';
 
 # Public eventMacro condition, based on the wall coverage for Lord of Vermilion.
 our $wallCovers = 1;
@@ -38,6 +40,10 @@ sub new {
 
 sub load {
 	my ($self, $settingsFile) = @_;
+	if (!Utils->can('actorFinishedMovement')) {
+		error "[$self->{name}] Requires OpenKore 1c49aede4 or newer (missing Utils::actorFinishedMovement). Update OpenKore to enable the plugin.\n";
+		return;
+	}
 	$settingsFile ||= $self->{settingsFile};
 	my $settings = eval { SafetyWall::Settings->load($settingsFile) };
 	if (!$settings) {
@@ -58,8 +64,8 @@ sub load {
 		$reloading ? $encounter->sync($now) : $encounter->adoptWalls($now);
 		$self->_publishCoverage($encounter->state($now));
 	}
-	message sprintf("[%s] %d monster(s), default pattern %s%s, guarding %s\n",
-		$self->{name}, scalar keys %{ $settings->{monsters} }, $settings->{planner}->pattern,
+	message sprintf("[%s] %s: %d monster(s), default pattern %s%s, guarding %s\n",
+		$self->{name}, RELEASE_VERSION, scalar keys %{ $settings->{monsters} }, $settings->{planner}->pattern,
 		($settings->{waterOnly} ? ', water' : '') . ($settings->{planner}->wallHug ? ', wall hug' : ''),
 		join(', ', sort keys %{ $settings->{guard} })), 'info';
 	return 1 if $self->{hookIds};
@@ -79,7 +85,7 @@ sub load {
 		skillHooks($self->{kore}, $self->{name}, sub { $self->_onAttack(@_) }, sub { $encounter->wallRejected(time, @_) }),
 		['checkMonsterAutoAttack', sub { $gate->target($_[1], time) }],
 		['checkSelfCondition', sub { $gate->slot($_[1], time) }],
-		['Network::Receive::map_changed', sub { $encounter->mapChanged }],
+		['Network::Receive::map_changed', sub { $encounter->mapChanged; $gate->clearGuardWait }],
 	);
 	return 1;
 }

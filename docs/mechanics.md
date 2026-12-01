@@ -37,8 +37,11 @@ the wall's observed attacks.
   already present at initial load starts at half its estimated lifetime.
 - The planner can prepare a replacement after half the estimated lifetime
   or attack budget, using the first threshold it reaches.
-- Placement skips Safety Wall cells and the 3 × 3 Pneuma footprint. Only
-  the character's own walls supply protection to the planner. A position
+- Placement skips Safety Wall cells and the 3 × 3 Pneuma footprint. While
+  the character stands on a visible Safety Wall cast by another player,
+  the plugin leaves combat and movement to OpenKore. It resumes planning
+  when the character leaves the cell or the wall disappears. Coverage
+  estimates use the character's own walls. A position
   or generic rejection of the pending Safety Wall excludes its cell for
   ten seconds on the current map. Failed requests use a bounded retry delay
   while OpenKore can continue combat.

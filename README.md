@@ -13,7 +13,12 @@ buffs.
 
 Choose `kite` to move away from a monster, `around` to move near it, or `hold`
 to stay on a short stretch along a map wall. Each monster can have its own
-pattern and attack budget.
+pattern and attack budget. The beta supports solo wall management.
+
+## Requirements
+
+- OpenKore at [commit `1c49aede4`](https://github.com/OpenKore/openkore/commit/1c49aede4f6132cf40e272c1d7859c3b0c512eee) or newer.
+- Perl 5.12 or newer and a character that has learned Safety Wall.
 
 ## Quick start
 
@@ -60,4 +65,6 @@ For an existing settings file, see the
 
 ## License
 
-All rights reserved.
+Copyright (C) 2026 Baphomello. Contributions are credited in the Git history.
+Smarter Safety Wall is licensed under the [GNU General Public License version 2](LICENSE).
+Keep the existing copyright and license notices when redistributing copies.

@@ -7,7 +7,7 @@
 # hold: use a fixed strip of three to five cells along a wall, or renew in
 #   place when there is no suitable strip.
 # Default for monster blocks that omit pattern.
-pattern kite
+pattern around
 
 # water: stand only on water cells (for Water Ball). Leave empty for any cell.
 footing
@@ -47,15 +47,8 @@ guard WZ_WATERBALL
 # An empty hits value uses Safety Wall level + 1.
 # In an around block, preferWater 1 favors wall cells with more water in
 # the surrounding 5 x 5 area. Omit it or use 0 for the normal placement.
-# damage and skillDamage bound the damage drained from the wall in hold.
+# See docs/configuration.md for hold strips and their optional settings.
 monster 3975 {
-	pattern hold
-	hits 11
-	# Maximum strip length, and maximum distance to the map wall.
-	holdCells 5
-	wallDistance 1
-	# Optional exact walkable cell on the encounter map (x y).
-	# holdAnchor 139 24
-	damage
-	skillDamage
+	pattern around
+	hits
 }

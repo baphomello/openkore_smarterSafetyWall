@@ -48,11 +48,18 @@ server-specific rules can shorten its life.
 
 ## A guarded attack keeps waiting
 
-Give the skill an appropriate range in `attackSkillSlot`. Verify that the
-wall under the character will outlast the cast or volley and any required
-replacement or step. Check the logs for skill delays and repeated requests.
-OpenKore chooses the next skill using its combat settings and available
-wall coverage.
+Check the OpenKore log for `Guard delayed`. After five seconds of repeated
+coverage denials, the plugin logs the skill, its estimated action lock, and
+the observed rate of incoming attacks. If the denials continue, each skill
+reports at most once every five seconds.
+
+The current wall must cover the cast or volley and leave time for any
+required replacement or step. A fresh wall may give the skill enough time
+when the current wall is worn. Sustained pressure can leave even a fresh
+wall with too little coverage. The normal wall replacement rules still
+apply. OpenKore chooses the next skill using its combat settings and the
+available coverage. If the skill keeps waiting without a warning, check
+its range and other conditions in `attackSkillSlot`.
 
 ## Water Ball gets few hits or fails to start
 

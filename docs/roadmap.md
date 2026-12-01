@@ -91,6 +91,19 @@
   The server confirmed 300 seconds of Mystical Amplification after the
   lab simulated loss of the client's active status inside the arena.
 
+- A two-character lab run verified that the solo plugin yielded while the
+  Wizard stood on another caster's Safety Wall. After the server removed
+  that wall, the plugin cast and confirmed the Wizard's own wall on the
+  same cell. Hook tests cover this behavior in all three patterns.
+- In a local OpenKore run, a confirmed Safety Wall and a Chonchon's attacks
+  let us test guard reporting with a controlled 10 s action lock. The
+  warning appeared 5.12 s after the first denial at 1.00 attack/s. The same
+  slot passed when its test lock was reduced to 0.25 s.
+- OpenKore `69eed58e2` reported the plugin's missing movement API and
+  still logged in to the local server. At the minimum revision `1c49aede4`,
+  the beta loaded the example profile with a local monster ID and the
+  server confirmed its Safety Wall.
+
 ## Next
 
 Repeat the timing measurement across several swaps, maps and profiles.

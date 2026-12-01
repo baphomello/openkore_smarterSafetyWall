@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-FileCopyrightText: 2026 Baphomello
+
 package smarterSafetyWall;
 
 use strict;

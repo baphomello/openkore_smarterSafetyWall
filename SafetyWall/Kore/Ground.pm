@@ -3,7 +3,7 @@ package SafetyWall::Kore::Ground;
 use strict;
 use warnings;
 
-use Globals qw(%spells);
+use Globals qw($accountID %spells);
 
 use constant SAFETY_WALL_UNIT => 126;
 use constant PNEUMA_UNIT => 133;
@@ -27,6 +27,21 @@ sub blocked {
 		}
 	}
 	return sub { $taken{join(',', @_)} };
+}
+
+sub foreignWallAt {
+	my ($self, $cell) = @_;
+	my $foreign = 0;
+	for my $unit (values %spells) {
+		next unless defined $unit->{type} && $unit->{type} == SAFETY_WALL_UNIT;
+		next if defined $unit->{isVisible} && !$unit->{isVisible};
+		my $owner = $unit->{sourceID};
+		my $pos = $unit->{pos};
+		next unless $owner && $pos && $pos->{x} == $cell->{x} && $pos->{y} == $cell->{y};
+		return 0 if $owner eq $accountID;
+		$foreign = 1;
+	}
+	return $foreign;
 }
 
 sub reject {
