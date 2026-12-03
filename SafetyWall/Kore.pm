@@ -38,7 +38,7 @@ sub inGame {
 sub busy {
 	my ($self, $lockingSkill) = @_;
 	return 1 if (@_ > 1 ? $lockingSkill : $self->lockingSkill) || $self->postDelay;
-	my $action = AI::action();
+	my $action = AI::action() // '';
 	return 1 if $action eq 'skill_use' && (AI::args() || {})->{skill_used};
 	for my $i (0 .. $#Globals::ai_seq) {
 		return 1 if $Globals::ai_seq[$i] eq 'skill_use' && ($Globals::ai_seq_args[$i]{skillHandle} || '') eq 'MG_SAFETYWALL';
@@ -52,7 +52,7 @@ sub busy {
 # target too) or a run from the target, either of which takes the character
 # off its wall.
 sub openkoreWalkOnTop {
-	return 0 unless AI::action() eq 'route';
+	return 0 unless (AI::action() // '') eq 'route';
 	return isOpenkoreWalk(undef, AI::args());
 }
 

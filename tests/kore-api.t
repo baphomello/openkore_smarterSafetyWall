@@ -46,4 +46,21 @@ subtest 'startup with an older OpenKore refuses only the plugin' => sub {
 	done_testing;
 };
 
+subtest 'the native empty AI queue is idle without warnings' => sub {
+	startEncounter();
+	my $plugin = SafetyWall::Plugin->new(name => 'smarterSafetyWall', settingsFile => 'fixture');
+	ok($plugin->load, 'the plugin loads before the first AI cycle');
+	no warnings 'redefine';
+	local *AI::action = sub { $Globals::ai_seq[0] };
+	my @warnings;
+	{
+		local $SIG{__WARN__} = sub { push @warnings, @_ };
+		hook('AI_start');
+	}
+	is_deeply(\@warnings, [], 'an empty queue is a normal AI state');
+	is(AI::action(), 'skill_use', 'the idle character can prepare its wall');
+	$plugin->unload;
+	done_testing;
+};
+
 done_testing;

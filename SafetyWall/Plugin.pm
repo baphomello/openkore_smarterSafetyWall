@@ -109,7 +109,7 @@ sub _onAttack {
 sub _onAI {
 	my ($self, $args) = @_;
 	return unless $args->{state} == AI::AUTO;
-	return if AI::action() eq 'clientSuspend';
+	return if (AI::action() // '') eq 'clientSuspend';
 	my ($kore, $encounter) = @$self{qw(kore encounter)};
 	if (!$kore->inGame) {
 		$encounter->reset;
