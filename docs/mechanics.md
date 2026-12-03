@@ -37,6 +37,12 @@ the wall's observed attacks.
   already present at initial load starts at half its estimated lifetime.
 - The planner can prepare a replacement after half the estimated lifetime
   or attack budget, using the first threshold it reaches.
+- When an attack route would leave protection, OpenKore can pick another
+  target while that approach is deferred. If OpenKore's chosen attack cell
+  is a short direct step allowed by the current pattern, the plugin can
+  prepare it at the usual replacement threshold and step onto it after
+  the server confirms the wall. Reaching a new cell, target movement, or
+  loss of viable protection makes the target eligible for selection again.
 - Placement skips Safety Wall cells and the 3 × 3 Pneuma footprint. While
   the character stands on a visible Safety Wall cast by another player,
   the plugin leaves combat and movement to OpenKore. It resumes planning

@@ -103,6 +103,12 @@
   still logged in to the local server. At the minimum revision `1c49aede4`,
   the beta loaded the example profile with a local monster ID and the
   server confirmed its Safety Wall.
+- In the Hard Cisterna on OpenKore `efbab6e52` and XKore 1, a Thief Bug Egg
+  started ten cells away from a Wizard on Safety Wall. With a nine-cell
+  attack range, OpenKore resumed Water Ball on the boss 0.73 s after
+  requesting the blocked approach. The server confirmed the replacement
+  at the meeting cell before the character stepped onto it. OpenKore
+  then selected the egg and killed it with Napalm Vulcan 5 from that wall.
 
 ## Next
 

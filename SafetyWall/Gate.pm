@@ -3,6 +3,7 @@ package SafetyWall::Gate;
 use strict;
 use warnings;
 
+use AI ();
 use Log qw(warning);
 
 use constant GUARD_NOTICE_INTERVAL => 5;
@@ -15,11 +16,15 @@ sub new {
 sub useSettings {
 	my ($self, $settings) = @_;
 	$self->{settings} = $settings;
-	$self->clearGuardWait;
+	$self->reset;
 	return;
 }
 
-sub clearGuardWait { $_[0]{guardWait} = {}; return }
+sub reset {
+	my ($self) = @_;
+	$self->{guardWait} = {};
+	return;
+}
 
 # Wait to initiate an attack if a wall can still be prepared.
 sub target {
@@ -91,7 +96,30 @@ sub _reportGuardWait {
 	return;
 }
 
-sub pausesRoute {
+sub vetoRoute {
+	my ($self, $route, $now) = @_;
+	my $kore = $self->{kore};
+	return 0 unless $kore->isOpenkoreWalk($route) && $self->_pausesRoutes($now);
+	$self->{encounter}->approach->veto($kore->attackApproach($route));
+	return 1;
+}
+
+sub candidates {
+	my ($self, $args, $now) = @_;
+	my $kore = $self->{kore};
+	my $approach = $self->{encounter}->approach;
+	return unless $approach->hasVetoes && @{ $args->{possibleTargets} } && $kore->inGame && $kore->isPlayer($args->{actor})
+		&& AI::state() == AI::AUTO;
+	unless ($self->_pausesRoutes($now)) {
+		$approach->reset;
+		return;
+	}
+	my $from = $kore->me;
+	@{ $args->{possibleTargets} } = grep { !$approach->excludes($_, $from) } @{ $args->{possibleTargets} };
+	return;
+}
+
+sub _pausesRoutes {
 	my ($self, $now) = @_;
 	my $encounter = $self->{encounter};
 	my $state = $encounter->state($now);

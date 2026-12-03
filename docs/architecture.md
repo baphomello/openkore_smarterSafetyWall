@@ -10,9 +10,10 @@
 | [smarterSafetyWall.pl](../smarterSafetyWall.pl) | Registers the plugin and starts it through OpenKore's normal loader. |
 | [Plugin](../SafetyWall/Plugin.pm) | Registers hooks and runs the defensive cycle. |
 | [Gate](../SafetyWall/Gate.pm) | Decides when OpenKore may select a target or skill, or continue an attack route. |
+| [Approach](../SafetyWall/Approach.pm) | Retains vetoed attack approaches until position or protection changes. It passes nearby attack cells to the defensive planner. |
 | [Cycle](../SafetyWall/Cycle.pm) | Reuses matching placement and hold-strip calculations within the same cycle. |
 | [Settings](../SafetyWall/Settings.pm) | Parses settings, validates profile values, and builds a planner per configuration. |
-| [Kore](../SafetyWall/Kore.pm) and [Threats](../SafetyWall/Kore/Threats.pm) | Adapt OpenKore actor, map, packet, and AI data and queue wall casts and steps. |
+| [Kore](../SafetyWall/Kore.pm), [Threats](../SafetyWall/Kore/Threats.pm), and [Routes](../SafetyWall/Kore/Routes.pm) | Adapt OpenKore actor, map, packet, route, and AI data and queue wall casts and steps. |
 | [Ground](../SafetyWall/Kore/Ground.pm) | Exposes occupied cells, temporary wall rejections and water observations to placement. |
 | [SkillEvents](../SafetyWall/Kore/SkillEvents.pm) and [CastLock](../SafetyWall/Kore/CastLock.pm) | Read the character's casting and action animation from server packets. |
 | [Encounter](../SafetyWall/Encounter.pm) | Builds the current planning state. |

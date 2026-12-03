@@ -41,6 +41,7 @@ our (%settings, %hooks, %pluginCallbacks, @messages, $controlFile);
 
 	package AI;
 	use constant AUTO => 2;
+	sub state { AUTO }
 	sub action { $Globals::ai_seq[0] || '' }
 	sub args { $Globals::ai_seq_args[0] }
 	sub dequeue { shift @Globals::ai_seq; shift @Globals::ai_seq_args }
@@ -103,6 +104,7 @@ our (%settings, %hooks, %pluginCallbacks, @messages, $controlFile);
 	package SafetyWallTest::Field;
 	sub baseName { 'fixture' }
 	sub isWalkable { SafetyWallTest::OpenKore::hug_walkable($_[1], $_[2]) }
+	sub checkPathFree { $_[0]->isWalkable(@{ $_[2] }{qw(x y)}) }
 	sub isWater { 0 }
 
 	package SafetyWallTest::ActorList;

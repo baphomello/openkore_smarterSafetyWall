@@ -12,6 +12,7 @@ use Utils ();
 
 use SafetyWall::Kore::CastLock;
 use SafetyWall::Kore::Ground;
+use SafetyWall::Kore::Routes qw(openkoreWalkOnTop isOpenkoreWalk dropAttackRoute attackApproach isPlayer canStep);
 use SafetyWall::Kore::Threats qw(monsterThreat nearestMonster monsterNameID);
 
 use constant {
@@ -48,22 +49,11 @@ sub busy {
 	return 0;
 }
 
-# OpenKore's own walk on the AI queue's top: an attack approach (to another
-# target too) or a run from the target, either of which takes the character
-# off its wall.
-sub openkoreWalkOnTop {
-	return 0 unless (AI::action() // '') eq 'route';
-	return isOpenkoreWalk(undef, AI::args());
-}
-
-sub isOpenkoreWalk {
-	my ($self, $task) = @_;
-	return $task && ($task->{attackID} || $task->{runFromTarget}) ? 1 : 0;
-}
-
-sub dropTopTask {
-	AI::dequeue();
-	return;
+sub monsterPosition {
+	my ($self, $id) = @_;
+	my $monster = $monstersList->getByID($id) or return;
+	return if $monster->{dead};
+	return $monster->position;
 }
 
 # A walk anywhere in the AI queue, about to start or under way.

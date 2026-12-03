@@ -77,6 +77,25 @@ sub wallsReady {
 	return $self->currentWallReady($state) || $self->{placement}->ready($state, SEARCH_RANGE) ? 1 : 0;
 }
 
+# A nearby attack position is useful only if the defensive pattern permits it.
+sub protectApproach {
+	my ($self, $state, $cell) = @_;
+	my ($placement, $budget) = @$self{qw(placement budget)};
+	my $hold = $self->{pattern} eq 'hold';
+	my $radius = $self->{pattern} eq 'around' ? STEP_RANGE : 1;
+	return undef if cellDistance($state->{me}, $cell) > $radius
+		|| cellDistance($state->{threat}, $cell) > $self->{dist};
+	return undef if $hold && !@{ $state->{holdStrip} || [] };
+	my $current = $placement->currentWall($state) or return undef;
+	my $ready = $placement->ready($state, $radius, sub { !cellDistance($_[0], $cell) });
+	return $placement->action('move', $ready, 'step onto a confirmed approach wall') if $ready;
+	return undef unless $state->{canCast} && $placement->free($state, $cell) && $budget->halfUsed($current, $state);
+	my $cast = $state->{castSeconds} || 0;
+	my $covered = $hold ? $budget->lastsThrough($current, $state, $cast + SafetyWall::Planner::Budget::STEP_SECONDS)
+		: $budget->holds($current, $state, $cast);
+	return $covered ? $placement->action('wall', $cell, 'prepare a wall at the attack position') : undef;
+}
+
 # Placement changes only after the current wall reaches its replacement window.
 sub decide {
 	my ($self, $state) = @_;

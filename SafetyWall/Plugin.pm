@@ -75,7 +75,7 @@ sub load {
 		['route_before_move', sub {
 			my $args = $_[1];
 			$args->{return} = 1 if $self->{kore}->inGame
-				&& $self->{kore}->isOpenkoreWalk($args->{args}) && $gate->pausesRoute(time);
+				&& AI::state() == AI::AUTO && $gate->vetoRoute($args->{args}, time);
 		}],
 		['packet_attack', sub {
 			my $packet = $_[1];
@@ -84,8 +84,9 @@ sub load {
 		}],
 		skillHooks($self->{kore}, $self->{name}, sub { $self->_onAttack(@_) }, sub { $encounter->wallRejected(time, @_) }),
 		['checkMonsterAutoAttack', sub { $gate->target($_[1], time) }],
+		['getBestTarget', sub { $gate->candidates($_[1], time) }],
 		['checkSelfCondition', sub { $gate->slot($_[1], time) }],
-		['Network::Receive::map_changed', sub { $encounter->mapChanged; $gate->clearGuardWait }],
+		['Network::Receive::map_changed', sub { $encounter->mapChanged; $gate->reset }],
 	);
 	return 1;
 }
@@ -113,6 +114,7 @@ sub _onAI {
 	my ($kore, $encounter) = @$self{qw(kore encounter)};
 	if (!$kore->inGame) {
 		$encounter->reset;
+		$self->{gate}->reset;
 		delete $self->{wasBusy};
 		return;
 	}
@@ -120,7 +122,8 @@ sub _onAI {
 	my $now = time;
 	my $due = $now - $self->{lastTick} >= DECISION_INTERVAL;
 	$encounter->sync($now) if $due;
-	$kore->dropTopTask if $kore->openkoreWalkOnTop && $self->{gate}->pausesRoute($now);
+	my $route = $kore->openkoreWalkOnTop;
+	$kore->dropAttackRoute($route) if $route && $self->{gate}->vetoRoute($route, $now);
 	my $skill = $kore->lockingSkill;
 	$encounter->sampleLock($skill, $now);
 	my $busy = $kore->busy($skill);

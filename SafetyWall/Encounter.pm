@@ -3,6 +3,7 @@ package SafetyWall::Encounter;
 use strict;
 use warnings;
 
+use SafetyWall::Approach;
 use SafetyWall::Cycle;
 use SafetyWall::HoldState;
 use SafetyWall::Ledger;
@@ -20,6 +21,7 @@ sub new {
 		ledger     => SafetyWall::Ledger->new,
 		timing     => SafetyWall::Timing->new,
 		transition => SafetyWall::Transition->new,
+		approach   => SafetyWall::Approach->new($kore),
 	}, $class;
 }
 
@@ -27,12 +29,14 @@ sub useSettings {
 	my ($self, $settings) = @_;
 	$self->{settings} = $settings;
 	$self->{hold} = SafetyWall::HoldState->new;
+	$self->{approach}->reset;
 	$self->endCycle;
 	return;
 }
 
 sub beginCycle { $_[0]{cycle} = SafetyWall::Cycle->new; return }
 sub endCycle { delete $_[0]{cycle}; return }
+sub approach { return $_[0]{approach} }
 
 sub _invalidatePlans { $_[0]->beginCycle if $_[0]{cycle}; return }
 
@@ -65,6 +69,7 @@ sub mapChanged {
 	$self->{kore}->resetVolley;
 	$self->{kore}->ground->clearRejected;
 	$self->{transition} = SafetyWall::Transition->new;
+	$self->{approach}->reset;
 	return;
 }
 
@@ -115,7 +120,9 @@ sub nextAction {
 	my $kore = $self->{kore};
 	my $level = $kore->wallLevel($self->{settings}{level});
 	$state->{canCast} = $kore->canCast($level, $afterLock, $self->{settings}{withoutGemstone});
-	my $action = $self->_calculate('decide', $state) or return undef;
+	my $approach = $self->{approach};
+	my $action = $approach->hasVetoes && $self->engagedNearby($state) && $approach->action($state);
+	$action ||= $self->_calculate('decide', $state) or return undef;
 	# An uncovered approach only helps if we can put up a wall after moving.
 	return undef if $action->{type} eq 'move' && !$state->{canCast}
 		&& !grep { $_->{x} == $action->{x} && $_->{y} == $action->{y} } @{ $state->{walls} };
