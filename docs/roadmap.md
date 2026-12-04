@@ -110,9 +110,23 @@
   ground-list scans to five per AI cycle, with the same slot decisions.
   A headless local run confirmed a Safety Wall, reloaded the active
   settings, and returned from the arena.
+- During a Maya lab run with plugin `2171b9f`, OpenKore `efbab6e52`, XKore 1,
+  380 Flee and `hits 11`, the server confirmed a replacement wall. A Heal
+  request followed the step request by 90 ms,
+  and the server reported movement interrupted at the original cell 20 ms
+  later. The plugin requested the step again 6.62 s after the first request.
+  While waiting, OpenKore found no usable attack slot, dropped the target,
+  and attempted to teleport. A later `hits 20` profile made six successful
+  swaps in the same fight. These observations do not establish that every
+  interrupted step follows the same timing or that Heal caused the stop.
 
 ## Next
 
+- Reproduce an interrupted defensive step with an unguarded self skill.
+  Compare a bounded immediate retry against brief skill arbitration, while
+  ensuring urgent healing remains available and repeated failures cannot
+  loop. Check whether OpenKore needs a way to distinguish a temporarily
+  vetoed attack slot from a missing attack method before dropping the target.
 - Compare wall request, confirmation, and arrival times across maps and
   profiles. Include how long a prepared wall stands unused.
 - Add a native batched `09CA` capture when one is available to extend the
