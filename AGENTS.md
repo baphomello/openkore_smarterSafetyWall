@@ -1,6 +1,7 @@
 # Working on Smarter Safety Wall
 
 Read this before changing code. It applies to people and coding agents.
+See [Contributing](CONTRIBUTING.md) for the issue and pull request workflow.
 The [README](README.md) links to the user guides and
 [architecture](docs/architecture.md).
 

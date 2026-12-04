@@ -59,7 +59,9 @@ For an existing settings file, see the
 | [Glossary](GLOSSARY.md) | Terms for protection, movement, and skill timing |
 | [Architecture](docs/architecture.md) | Module responsibilities, the planning loop, and OpenKore integration |
 | [Development plan](docs/roadmap.md) | Validation status and planned improvements |
-| [Contributing](AGENTS.md) | Code conventions and how to run the tests |
+| [Contributing](CONTRIBUTING.md) | How to report bugs, propose changes, and submit patches |
+| [Code of Conduct](CODE_OF_CONDUCT.md) | Community expectations and conduct reports |
+| [Security](SECURITY.md) | Supported code and private vulnerability reporting |
 | [Changelog](CHANGELOG.md) | Released and unreleased changes |
 
 ## License

@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a reproducible problem with Smarter Safety Wall.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the [security policy](https://github.com/baphomello/openkore_smarterSafetyWall/security/policy) for vulnerabilities.
+        Remove credentials, account details, and private addresses from anything you share here.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the plugin version or commit, OpenKore revision, and server type.
+      placeholder: Add the OS, Perl version, and monster ID if they affect the reproduction.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the relevant Safety Wall profile and OpenKore settings.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+      description: Describe what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs or other evidence
+      description: For timing bugs, include the wall request, confirmation, arrival, and next skill if available.

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Setup help and questions
+    url: https://github.com/baphomello/openkore_smarterSafetyWall/discussions
+    about: Ask about configuration, share setups, or discuss an idea.
+  - name: Report a vulnerability privately
+    url: https://github.com/baphomello/openkore_smarterSafetyWall/security/advisories/new
+    about: Open a private security report with the maintainers.

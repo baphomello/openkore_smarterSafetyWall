@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement to the plugin, its configuration, or its documentation.
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario
+      description: Describe the encounter or workflow and what makes it difficult today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe the behavior you want. Include any workarounds or similar settings you have tried.
+    validations:
+      required: true

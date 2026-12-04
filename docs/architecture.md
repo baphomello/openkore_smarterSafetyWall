@@ -1,7 +1,7 @@
 # Architecture
 
 [Back to the README](../README.md) · [Mechanics](mechanics.md) ·
-[Contributing](../AGENTS.md)
+[Contributing](../CONTRIBUTING.md)
 
 ## Responsibilities
 
