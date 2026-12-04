@@ -1,53 +1,25 @@
-# Smarter Safety Wall settings in OpenKore config syntax. See docs/configuration.md.
 # Copy this file into the active control folder as smarterSafetyWall.txt.
-# Configure attacks and buffs in OpenKore's control/config.txt.
+# See docs/configuration.md for settings and combat setup.
 
-# kite: step away from the monster, one wall at a time.
-# around: step around the monster on the cells next to it.
-# hold: use a fixed strip of three to five cells along a wall, or renew in
-#   place when there is no suitable strip.
-# Default for monster blocks that omit pattern.
 pattern around
 
-# water: stand only on water cells (for Water Ball). Leave empty for any cell.
+# Set water to require water for ordinary placement.
 footing
 
-# 1: stand only along a straight map wall (the longest nearby) with open
-# ground in front, so a knockback from the monster (Magnum Break) pushes the
-# character into the wall and it stays put.
 wallHug 0
-
-# A listed monster this close (in cells) brings the walls up; the default 9
-# is cast range, so the first wall is up before the fight starts. OpenKore
-# does not pick a listed monster as a target until the character stands on a
-# wall.
 distance 9
-
-# Extra seconds to reserve beyond the step for kite and around walls.
 secondsBeforeExpiry 4
-
-# Leave a wall while it can still take this many attacks beyond those expected
-# during the step to the next one.
 spareHits 2
 
-# Safety Wall level to cast; empty uses the learned level.
+# An empty level uses the character's learned level.
 level
 
-# Skills that lock the character (cast plus volley, no walking meanwhile).
-# OpenKore may use them (attackSkillSlot, attackComboSlot, useSelf_skill) only
-# while the wall underneath holds out through the longest such lock seen, plus
-# a Safety Wall cast when no wall is ready ahead. Other attack skills only
-# need the character on a wall.
+# Set guard none to disable skill-duration checks.
 guard WZ_WATERBALL
-# Set guard none to disable cast-coverage checks for specific skills.
 # Use gemstone none if your equipment or server waives Blue Gemstones.
 
-# Replace this example ID with the ID column printed by OpenKore's ml command.
-# Set one block per monster ID with its pattern and attack budget.
+# Use the ID column from OpenKore's ml command.
 # An empty hits value uses Safety Wall level + 1.
-# In an around block, preferWater 1 favors wall cells with more water in
-# the surrounding 5 x 5 area. Omit it or use 0 for the normal placement.
-# See docs/configuration.md for hold strips and their optional settings.
 monster 3975 {
 	pattern around
 	hits

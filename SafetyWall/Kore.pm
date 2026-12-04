@@ -6,7 +6,7 @@ use warnings;
 use Time::HiRes qw(time);
 
 use AI ();
-use Globals qw($char $accountID $field $monstersList %config %spells);
+use Globals qw($char $accountID $field $monstersList %config);
 use Skill;
 use Utils ();
 
@@ -17,7 +17,6 @@ use SafetyWall::Kore::Threats qw(monsterThreat nearestMonster monsterNameID);
 
 use constant {
 	BLUE_GEMSTONE    => 717,
-	SAFETY_WALL_UNIT => 0x7E,
 	WATER_BALL_SKILL => 86,
 	WATER_BALL_HIT_WINDOW => 0.25,
 };
@@ -56,13 +55,10 @@ sub monsterPosition {
 	return $monster->position;
 }
 
-# A walk anywhere in the AI queue, about to start or under way.
 sub walkQueued {
 	return scalar grep { $_ eq 'move' || $_ eq 'route' } @Globals::ai_seq;
 }
 
-# The skill locking the character now: the one being cast, or Water Ball
-# while its balls still fire.
 sub lockingSkill {
 	my ($self) = @_;
 	my $skill = $self->castLock->activeSkill(time, $char->{casting});
@@ -110,16 +106,11 @@ sub me {
 	return { %{ $char->position } };
 }
 
-sub myWalls {
-	return [ map { { id => $_->{ID}, %{ $_->{pos} }, level => $_->{lvl} } } _mySpells(SAFETY_WALL_UNIT) ];
-}
-
 sub walking {
 	return Utils::actorFinishedMovement($char) ? 0 : 1;
 }
 
-# The Renewal damage pool of my Safety Wall, without its 300 per level
-# (rAthena skill_unitsetting: 300 * lv + 65 * (INT + base level) + max SP).
+# The planner adds 300 per level of the observed wall.
 sub wallPoolBase {
 	return 65 * ($char->{int} + ($char->{int_bonus} || 0) + $char->{lv}) + $char->{sp_max};
 }
@@ -140,10 +131,6 @@ sub water {
 
 sub knownDry { return $_[0]->ground->dryAt($field->baseName, @{ $_[1] }{qw(x y)}) }
 
-# OpenKore's field files and the server's map cache disagree on some water
-# cells, and only the server decides. Water Ball fails with cause 0 when the
-# caster is not on water, so that cell is remembered as dry for this map.
-# Returns the cell when it was newly marked.
 sub noteSkillFailed {
 	my ($self, $skillID, $cause) = @_;
 	return undef unless $char && $field && defined $cause && $cause == 0
@@ -152,7 +139,6 @@ sub noteSkillFailed {
 	return $self->ground->markDry($field, $cell);
 }
 
-# The configured level, capped at the learned one.
 sub wallLevel {
 	my ($self, $wanted) = @_;
 	my $level = $char->getSkillLevelByHandle('MG_SAFETYWALL') || 0;
@@ -181,11 +167,6 @@ sub move {
 	my ($self, $cell) = @_;
 	$char->move($cell->{x}, $cell->{y});
 	return;
-}
-
-sub _mySpells {
-	my ($type) = @_;
-	return grep { $_->{type} == $type && $_->{sourceID} eq $accountID } values %spells;
 }
 
 1;

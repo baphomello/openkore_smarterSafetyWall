@@ -89,8 +89,8 @@ and [volley timing](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27
 | --- | --- |
 | Wall step | Up to 2 cells, with 1.5 seconds reserved for movement. |
 | Placement search | Up to 15 cells. Before engagement the planner keeps ordinary standing positions within 12 cells of the target. |
-| Attack rate | Measured over the last 5 seconds. The window is pruned as attacks arrive, including when there is no listed target. |
-| Skill lock | Longest of the last 8 observations for that skill. An unmeasured lock reserves 4 seconds, and samples longer than 10 seconds are discarded. |
+| Attack rate | Measured over the last 5 seconds on the current map, including attacks received without a listed target. |
+| Skill lock | Longest of the last 8 completed observations for that skill. An unmeasured lock reserves 4 seconds. Samples longer than 10 seconds and locks still in progress on a map change are discarded. |
 | Hold | At least 3 cells for a normal strip, up to 5 by default. The hold cast check allows 1 second for recovery. |
 | Wall hug | At least 3 cells in the wall segment. The length score stops increasing at 60 cells. |
 | Update interval | Poll every 0.15 seconds, with an immediate check on the first AI cycle after a lock clears. Hooks share a plan for matching state within a cycle. |

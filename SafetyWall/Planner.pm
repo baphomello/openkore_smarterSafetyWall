@@ -46,7 +46,6 @@ sub holdStrip {
 	return $self->{hold}->strip($state, $self->{placement});
 }
 
-# Check a proposed combat lock only from a valid wall and standing cell.
 sub covers {
 	my ($self, $state, $seconds) = @_;
 	my ($me, $threat) = @$state{qw(me threat)};
@@ -77,7 +76,6 @@ sub wallsReady {
 	return $self->currentWallReady($state) || $self->{placement}->ready($state, SEARCH_RANGE) ? 1 : 0;
 }
 
-# A nearby attack position is useful only if the defensive pattern permits it.
 sub protectApproach {
 	my ($self, $state, $cell) = @_;
 	my ($placement, $budget) = @$self{qw(placement budget)};
@@ -96,7 +94,6 @@ sub protectApproach {
 	return $covered ? $placement->action('wall', $cell, 'prepare a wall at the attack position') : undef;
 }
 
-# Placement changes only after the current wall reaches its replacement window.
 sub decide {
 	my ($self, $state) = @_;
 	my ($placement, $budget) = @$self{qw(placement budget)};

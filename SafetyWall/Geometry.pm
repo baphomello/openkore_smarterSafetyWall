@@ -1,9 +1,5 @@
 package SafetyWall::Geometry;
 
-# Cell arithmetic on plain {x, y} hashes. RO ranges are square, so distances
-# are Chebyshev distances. Walkable and footing tests are coderefs taking
-# (x, y), so the module never touches a real map.
-
 use strict;
 use warnings;
 
@@ -26,10 +22,7 @@ sub cellDistance {
 	return $dx > $dy ? $dx : $dy;
 }
 
-# The cell a knockback from `from` pushes a unit on `to` into first. Ported
-# from rAthena (skill_blown, map_calc_dir_xy): the direction from the unit to
-# the source, rounded to one of eight (an axis wins once it is three times
-# the other, with the server's uneven edges), then reversed.
+# Match rAthena's asymmetric direction boundaries in map_calc_dir_xy.
 sub pushStep {
 	my ($from, $to) = @_;
 	my $dx = $from->{x} - $to->{x};
@@ -48,19 +41,14 @@ sub pushStep {
 	return { x => $to->{x} - $vx, y => $to->{y} - $vy };
 }
 
-# Whether a knockback from `from` leaves a unit on `cell` in place: the server
-# stops a push at the first cell that cannot be walked (path_blown_halt).
+# The server stops knockback at the first blocked cell.
 sub pinned {
 	my ($cell, $from, $walkable) = @_;
 	my $step = pushStep($from, $cell) or return 0;
 	return $walkable->($step->{x}, $step->{y}) ? 0 : 1;
 }
 
-# The map wall side a cell hugs: the three cells behind it cannot be walked
-# and the three in front can. A monster in front, or beside it in front,
-# pushes the character into the wall, and none of those cells is blocked, so
-# a monster is never forced to stand on the line itself (a lone obstacle in
-# front, like a candelabra, would leave it only the cells along the line).
+# Require a continuous face so isolated obstacles and blocked approaches do not qualify.
 sub hugSide {
 	my ($cell, $walkable) = @_;
 	my ($x, $y) = @$cell{qw(x y)};
@@ -77,8 +65,6 @@ sub hugSide {
 	return undef;
 }
 
-# How many cells in a row, this one included, hug the same straight map wall
-# (at most `cap`): the room the character has to move along it.
 sub hugRun {
 	my ($cell, $walkable, $cap) = @_;
 	my $side = hugSide($cell, $walkable) or return 0;
@@ -139,8 +125,7 @@ sub withinWallDistance {
 	return 0;
 }
 
-# The accepted cell within `radius` of `from` with the highest score (by
-# default the nearest one); ties keep the nearer cell, then the first found.
+# Equal scores favor the nearer cell, then the first one visited.
 sub bestCell {
 	my ($from, $radius, $accept, $score) = @_;
 	my ($best, $bestScore, $bestDistance);

@@ -32,7 +32,7 @@ $timing->sampleLock(undef, 31);
 is($timing->lockSeconds('spell'), 5, 'an interrupted observation is ignored');
 
 $timing->sampleLock('spell', 40);
-$timing->resetLock;
+$timing->resetEncounter;
 $timing->sampleLock(undef, 49);
 is($timing->lockSeconds('spell'), 5, 'resetting a lock preserves completed observations');
 

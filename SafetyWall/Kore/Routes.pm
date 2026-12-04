@@ -28,7 +28,6 @@ sub dropAttackRoute {
 	AI::dequeue();
 	my $id = $route->{attackID};
 	return if !defined $id || $route->{runFromTarget};
-	# Only drop the attack that owns this approach. Leave the other queued tasks intact.
 	if ((AI::action() // '') eq 'attack' && (AI::args()->{ID} // '') eq $id) {
 		AI::dequeue();
 	}

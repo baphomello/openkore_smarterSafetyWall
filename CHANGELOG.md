@@ -2,6 +2,15 @@
 
 [Back to the README](README.md)
 
+## Unreleased
+
+- Resume target selection when an attack approach is vetoed. Prepare a
+  wall at a nearby eligible attack cell before stepping onto it.
+- Discard incoming attack pressure and unfinished skill locks when the
+  character changes maps. Completed timing samples remain available.
+- Read ground occupancy and ownership together during planning and
+  skill selection.
+
 ## 0.1.0-beta
 
 - Choose `around`, `kite`, or `hold` per monster and configure its attack budget.

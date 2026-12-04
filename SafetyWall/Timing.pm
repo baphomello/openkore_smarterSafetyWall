@@ -2,10 +2,10 @@ package SafetyWall::Timing;
 
 use strict;
 use warnings;
+use List::Util qw(max);
 
 use constant LOCK_SAMPLES => 8;
 use constant UNKNOWN_LOCK => 4;
-# Discard interrupted observations such as a cast left open on a map change.
 use constant MAX_LOCK => 10;
 use constant RATE_WINDOW => 5;
 
@@ -22,8 +22,10 @@ sub recordAttack {
 	return;
 }
 
-sub resetLock {
-	delete $_[0]{lock};
+sub resetEncounter {
+	my ($self) = @_;
+	delete $self->{lock};
+	@{ $self->{attackTimes} } = ();
 	return;
 }
 
@@ -47,8 +49,7 @@ sub sampleLock {
 sub lockSeconds {
 	my ($self, $skill) = @_;
 	my $samples = $self->{locks}{$skill} or return UNKNOWN_LOCK;
-	my ($longest) = sort { $b <=> $a } @$samples;
-	return $longest;
+	return max(@$samples);
 }
 
 sub attackRate {

@@ -60,6 +60,20 @@ subtest 'an expired request can no longer supply a wall level' => sub {
 	done_testing;
 };
 
+subtest 'map changes discard incoming pressure and unfinished locks' => sub {
+	startEncounter();
+	my $encounter = SafetyWall::Encounter->new(SafetyWall::Kore->new, SafetyWall::Settings->load('fixture'));
+	$encounter->sampleLock('WZ_STORMGUST', 95);
+	$encounter->sampleLock('WZ_WATERBALL', 98);
+	$encounter->recordAttack(99, 'boss', 0, 0, 0);
+	$encounter->mapChanged;
+	$encounter->sampleLock(undef, 100);
+	is($encounter->state(100)->{attackRate}, 0, 'the new map starts without incoming pressure');
+	is($encounter->lockSeconds('WZ_WATERBALL'), 4, 'the interrupted volley did not supply a lock sample');
+	is($encounter->lockSeconds('WZ_STORMGUST'), 3, 'completed samples remain available after travel');
+	done_testing;
+};
+
 subtest 'reloading settings preserves the age of a wall already observed' => sub {
 	my $now = 100;
 	no warnings 'redefine';

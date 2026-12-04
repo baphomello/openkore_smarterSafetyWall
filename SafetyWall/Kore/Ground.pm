@@ -11,37 +11,49 @@ use constant REJECTION_SECONDS => 10;
 
 sub new { return bless { rejected => {}, dry => {} }, $_[0] }
 
-sub blocked {
-	my ($self, $now) = @_;
+sub ownWalls {
+	return [map { { id => $_->{ID}, %{ $_->{pos} }, level => $_->{lvl} } }
+		grep { ($_->{type} // 0) == SAFETY_WALL_UNIT && ($_->{sourceID} // '') eq $accountID && $_->{pos} }
+		values %spells];
+}
+
+sub inspect {
+	my ($self, $cell, $now) = @_;
 	my $rejected = $self->{rejected};
 	delete @$rejected{grep { $rejected->{$_} <= $now } keys %$rejected};
 	my %taken = %$rejected;
+	my ($ownWall, $visibleOwnWall, $foreignWall);
 	for my $unit (values %spells) {
 		my $type = $unit->{type};
 		next unless defined $type && ($type == SAFETY_WALL_UNIT || $type == PNEUMA_UNIT);
-		my ($x, $y) = @{ $unit->{pos} }{qw(x y)};
-		# Pneuma's center packet represents the server's 3 x 3 layout.
-		my $radius = $type == PNEUMA_UNIT ? 1 : 0;
-		for my $dx (-$radius .. $radius) {
-			$taken{($x + $dx) . ',' . ($y + $_)} = 1 for -$radius .. $radius;
+		my $position = $unit->{pos} or next;
+		my ($x, $y) = @$position{qw(x y)};
+		next unless defined $x && defined $y;
+		if ($type == PNEUMA_UNIT) {
+			# The packet carries only the center of Pneuma's 3 x 3 footprint.
+			for my $dx (-1 .. 1) {
+				$taken{($x + $dx) . ',' . ($y + $_)} = 1 for -1 .. 1;
+			}
+			next;
+		}
+
+		$taken{"$x,$y"} = 1;
+		my $owner = $unit->{sourceID};
+		next unless defined $owner && $x == $cell->{x} && $y == $cell->{y};
+		my $mine = $owner eq $accountID;
+		$ownWall = 1 if $mine;
+		next if !$owner || (defined $unit->{isVisible} && !$unit->{isVisible});
+		if ($mine) {
+			$visibleOwnWall = 1;
+		} else {
+			$foreignWall = 1;
 		}
 	}
-	return sub { $taken{join(',', @_)} };
-}
-
-sub foreignWallAt {
-	my ($self, $cell) = @_;
-	my $foreign = 0;
-	for my $unit (values %spells) {
-		next unless defined $unit->{type} && $unit->{type} == SAFETY_WALL_UNIT;
-		next if defined $unit->{isVisible} && !$unit->{isVisible};
-		my $owner = $unit->{sourceID};
-		my $pos = $unit->{pos};
-		next unless $owner && $pos && $pos->{x} == $cell->{x} && $pos->{y} == $cell->{y};
-		return 0 if $owner eq $accountID;
-		$foreign = 1;
-	}
-	return $foreign;
+	return {
+		blocked     => sub { $taken{join(',', @_)} },
+		ownWall     => $ownWall,
+		foreignWall => $foreignWall && !$visibleOwnWall,
+	};
 }
 
 sub reject {

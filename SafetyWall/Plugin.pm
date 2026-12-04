@@ -61,7 +61,7 @@ sub load {
 	$self->{lastTick} = 0;
 	if ($self->{kore}->inGame) {
 		my $now = time;
-		$reloading ? $encounter->sync($now) : $encounter->adoptWalls($now);
+		$encounter->sync($now, inherited => !$reloading);
 		$self->_publishCoverage($encounter->state($now));
 	}
 	message sprintf("[%s] %s: %d monster(s), default pattern %s%s, guarding %s\n",
@@ -113,7 +113,7 @@ sub _onAI {
 	return if (AI::action() // '') eq 'clientSuspend';
 	my ($kore, $encounter) = @$self{qw(kore encounter)};
 	if (!$kore->inGame) {
-		$encounter->reset;
+		$encounter->mapChanged;
 		$self->{gate}->reset;
 		delete $self->{wasBusy};
 		return;
@@ -132,15 +132,13 @@ sub _onAI {
 	return unless $released || $due;
 	$self->{lastTick} = $now;
 	$encounter->sync($now) unless $due;
-	my $state = $encounter->state($now);
-	if (my $strip = $encounter->updateHold($state, $now)) {
+	my ($state, $strip) = $encounter->planningState($now);
+	if ($strip) {
 		message sprintf("[%s] hold strip %s\n", $self->{name},
 			join(' ', map { "($_->{x}, $_->{y})" } @$strip)), 'info';
 	}
 	$self->_publishCoverage($state);
-	return unless $state;
-	$encounter->advance($state, $now);
-	return if $busy;
+	return if !$state || $busy;
 
 	my $action = $encounter->nextAction($state, $now);
 	unless ($action) {

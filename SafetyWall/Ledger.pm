@@ -1,15 +1,5 @@
 package SafetyWall::Ledger;
 
-# An ordinary zero-damage result may be a blocked hit or a dodge, so the
-# ledger conservatively counts both on the standing cell. The encounter
-# filters explicit Lucky Dodge packets before they reach this ledger.
-#
-# A monster skill the wall stops (Mammonite, Magnum Break...) hits much harder
-# than a normal attack and drains the wall's damage pool (Renewal) in one go,
-# so skill attacks are counted on their own.
-#
-# Times are passed in, so the ledger never reads a clock.
-
 use strict;
 use warnings;
 
@@ -20,7 +10,6 @@ sub new {
 	return bless { walls => {} }, $class;
 }
 
-# $current: [{id, x, y, level}], every wall of mine that is up now.
 sub sync {
 	my ($self, $current, $now, %options) = @_;
 	my %up = map { $_->{id} => 1 } @$current;
@@ -39,6 +28,7 @@ sub sync {
 
 sub attacked {
 	my ($self, $cell, $damage, $isSkill) = @_;
+	# A normal zero-damage packet can be a block or a dodge.
 	return if $damage;
 	my ($wall) = grep { $_->{x} == $cell->{x} && $_->{y} == $cell->{y} } values %{ $self->{walls} } or return;
 	$wall->{attacks}++;
@@ -46,7 +36,6 @@ sub attacked {
 	return;
 }
 
-# [{id, x, y, level, age, attacks, skillAttacks}] for every wall up.
 sub walls {
 	my ($self, $now) = @_;
 	return [ map {

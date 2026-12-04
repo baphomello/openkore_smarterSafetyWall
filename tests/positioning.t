@@ -90,4 +90,17 @@ subtest 'the plugin yields to OpenKore while standing on another caster wall' =>
 	done_testing;
 };
 
+subtest 'slot checks read current wall ownership within the same AI cycle' => sub {
+	beginEncounter({ guard => 'none' });
+	groundUnit('mine', 126, 'char', 5, 9);
+	hook('AI_start');
+	my $canAttack = sub { hook('checkSelfCondition', { prefix => 'attackSkillSlot_0', return => 1 }) };
+	ok($canAttack->(), 'the confirmed wall allows the attack');
+	delete $Globals::spells{mine};
+	ok(!$canAttack->(), 'an outdated ledger entry does not allow an unprotected attack');
+	groundUnit('party-wall', 126, 'party', 5, 9);
+	ok($canAttack->(), 'a newly visible foreign wall leaves control with OpenKore');
+	done_testing;
+};
+
 done_testing;

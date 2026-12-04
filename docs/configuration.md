@@ -25,7 +25,7 @@ The active control file takes priority. During migration, an existing
 `smarterSafetyWall.txt` beside the plugin still loads with a console message
 showing where to move it. The console identifies invalid settings by name
 and, where applicable, by monster ID.
-Keep one installed copy of the plugin, then start OpenKore.
+Keep one installed copy of the plugin.
 
 ## Global settings
 
@@ -49,7 +49,7 @@ character moves or the wall disappears.
 
 | Key | Default | Behavior |
 | --- | --- | --- |
-| `pattern` | Global `pattern` | `kite` picks a nearby cell farther from the monster. `around` steps near it. `hold` stays within a selected strip along a wall. |
+| `pattern` | Global `pattern` | `kite` picks a nearby cell farther from the monster. `around` steps near it. `hold` stays in a strip along a wall or renews on a single cell. |
 | `hits` | Wall level + 1 | Manual attack budget. It can be higher than the server's hit limit when many attacks miss. |
 | `preferWater` | `0` | With `around`, set `1` to favor cells with more water in their surrounding 5 × 5 area. |
 | `holdCells` | `5` | Maximum length of a `hold` strip. Use `1` to stay in one cell. |
@@ -57,9 +57,9 @@ character moves or the wall disappears.
 | `holdAnchor` | Automatic | Exact starting cell for `hold`, written as `x y`. |
 | `damage`, `skillDamage` | Observed damage | Optional lower bounds for normal-attack and skill damage estimates in `hold`. Larger observed values take precedence. |
 
-The second wall becomes eligible after half the current wall's duration or
-half its attack budget, whichever comes first. The plugin switches cells
-when protection is running low and a suitable replacement is already up.
+During an ordinary replacement, the second wall becomes eligible after
+half the current wall's duration or attack budget, whichever comes first.
+The plugin usually waits until protection is running low before stepping.
 See [how the budget is estimated](mechanics.md#how-the-plugin-estimates-protection)
 when tuning `hits`.
 
@@ -136,6 +136,11 @@ and `useSelf_skill` blocks during an engagement when the plugin can provide
 protection. OpenKore can choose unguarded self skills during a defensive
 step. An already sent skill keeps its place in the queue until OpenKore
 processes its result.
+
+When an attack needs an approach the plugin vetoes, OpenKore can pick
+another target using its normal priorities. A nearby attack cell can
+become a replacement wall if it fits the active pattern. Reaching that
+cell lets OpenKore reconsider the original target.
 
 ### eventMacro integration
 

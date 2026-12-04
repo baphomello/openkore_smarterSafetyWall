@@ -26,7 +26,6 @@ sub reset {
 	return;
 }
 
-# Wait to initiate an attack if a wall can still be prepared.
 sub target {
 	my ($self, $args, $now) = @_;
 	my $kore = $self->{kore};
@@ -56,13 +55,13 @@ sub slot {
 	my $guarded = $self->{settings}{guard}{$skill};
 	return unless $attack || $guarded;
 	my $encounter = $self->{encounter};
-	my $state = $encounter->state($now);
-	unless ($encounter->engagedNearby($state) && $encounter->canProtect($state, $now)) {
+	my $state = $self->_protectedState($now);
+	unless ($state) {
 		delete $self->{guardWait}{$skill};
 		return;
 	}
 	my $pending = $encounter->pendingAction($state, $now);
-	if (($pending && $pending eq 'move') || ($attack && !$self->_onMyWall)) {
+	if (($pending && $pending eq 'move') || ($attack && !$state->{ownWall})) {
 		delete $self->{guardWait}{$skill};
 		$args->{return} = 0;
 		return;
@@ -99,7 +98,7 @@ sub _reportGuardWait {
 sub vetoRoute {
 	my ($self, $route, $now) = @_;
 	my $kore = $self->{kore};
-	return 0 unless $kore->isOpenkoreWalk($route) && $self->_pausesRoutes($now);
+	return 0 unless $kore->isOpenkoreWalk($route) && $self->_protectedState($now);
 	$self->{encounter}->approach->veto($kore->attackApproach($route));
 	return 1;
 }
@@ -110,7 +109,7 @@ sub candidates {
 	my $approach = $self->{encounter}->approach;
 	return unless $approach->hasVetoes && @{ $args->{possibleTargets} } && $kore->inGame && $kore->isPlayer($args->{actor})
 		&& AI::state() == AI::AUTO;
-	unless ($self->_pausesRoutes($now)) {
+	unless ($self->_protectedState($now)) {
 		$approach->reset;
 		return;
 	}
@@ -119,25 +118,20 @@ sub candidates {
 	return;
 }
 
-sub _pausesRoutes {
+sub _protectedState {
 	my ($self, $now) = @_;
 	my $encounter = $self->{encounter};
 	my $state = $encounter->state($now);
-	return $encounter->engagedNearby($state) && $encounter->canProtect($state, $now);
+	return $state if $encounter->engagedNearby($state) && $encounter->canProtect($state, $now);
+	return undef;
 }
 
 sub covers {
 	my ($self, $state, $skill) = @_;
 	return 1 unless $state;
-	return 0 unless $self->_onMyWall && !$self->{kore}->walking && !$self->{kore}->walkQueued;
+	return 0 unless $state->{ownWall} && !$state->{walking} && !$self->{kore}->walkQueued;
 	my $seconds = $self->{encounter}->lockSeconds($skill);
 	return $state->{planner}->covers($state, $seconds) ? 1 : 0;
-}
-
-sub _onMyWall {
-	my ($self) = @_;
-	my $me = $self->{kore}->me;
-	return scalar grep { $_->{x} == $me->{x} && $_->{y} == $me->{y} } @{ $self->{kore}->myWalls };
 }
 
 1;

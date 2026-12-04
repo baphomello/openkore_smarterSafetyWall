@@ -12,8 +12,8 @@ onto a confirmed replacement. OpenKore handles targeting, combat, healing, and
 buffs.
 
 Choose `kite` to move away from a monster, `around` to move near it, or `hold`
-to stay on a short stretch along a map wall. Each monster can have its own
-pattern and attack budget. The beta supports solo wall management.
+to stay on a fixed cell or a short stretch along a map wall. Set a pattern and
+attack budget per monster. The beta supports solo wall management.
 
 ## Requirements
 
@@ -32,9 +32,9 @@ pattern and attack budget. The beta supports solo wall management.
 2. Enable `smarterSafetyWall` in `control/sys.txt`. With `loadPlugins 2`,
    append `smarterSafetyWall` to the comma-separated `loadPlugins_list`.
 3. Copy `plugins/smarterSafetyWall/smarterSafetyWall.example.txt` to
-   `control/smarterSafetyWall.txt`. If OpenKore uses `--control`, use the
-   control folder for that profile. Replace the example monster ID with
-   the value from the `ID` column of OpenKore's `ml` command.
+   `smarterSafetyWall.txt` in the active control folder. This is normally
+   `control/` or the folder selected by `--control`. Use the numeric ID
+   from the `ID` column of OpenKore's `ml` command in your monster block.
 
    ```text
    monster 1234 {
@@ -42,10 +42,9 @@ pattern and attack budget. The beta supports solo wall management.
    }
    ```
 
-   Replace `1234` with the monster's ID. An omitted `hits` uses the cast
-   Safety Wall level plus one as the attack budget.
-4. Provide Safety Wall SP and Blue Gemstones, then start OpenKore. After
-   editing the settings of a loaded plugin, run `plugin reload smarterSafetyWall`.
+   An omitted `hits` uses the cast Safety Wall level plus one.
+4. Start OpenKore with enough SP and Blue Gemstones to cast Safety Wall.
+   Apply settings edits with `plugin reload smarterSafetyWall`.
 
 For an existing settings file, see the
 [migration instructions](docs/configuration.md#migrating-existing-settings).
@@ -61,7 +60,7 @@ For an existing settings file, see the
 | [Architecture](docs/architecture.md) | Module responsibilities, the planning loop, and OpenKore integration |
 | [Development plan](docs/roadmap.md) | Validation status and planned improvements |
 | [Contributing](AGENTS.md) | Code conventions and how to run the tests |
-| [Changelog](CHANGELOG.md) | Changes available in development |
+| [Changelog](CHANGELOG.md) | Released and unreleased changes |
 
 ## License
 

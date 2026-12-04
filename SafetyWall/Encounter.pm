@@ -2,6 +2,7 @@ package SafetyWall::Encounter;
 
 use strict;
 use warnings;
+use List::Util qw(max);
 
 use SafetyWall::Approach;
 use SafetyWall::Cycle;
@@ -46,25 +47,13 @@ sub _calculate {
 	return $state->{planner}->$method($state);
 }
 
-sub adoptWalls {
-	my ($self, $now) = @_;
-	$self->{ledger}->sync($self->{kore}->myWalls, $now, inherited => 1);
-	return;
-}
-
-sub reset {
-	my ($self) = @_;
-	$self->{timing}->resetLock;
-	$self->mapChanged;
-	return;
-}
-
 sub mapChanged {
 	my ($self) = @_;
 	$self->endCycle;
 	delete $self->{nextUnavailableNotice};
 	$self->{hold} = SafetyWall::HoldState->new;
 	$self->{ledger} = SafetyWall::Ledger->new;
+	$self->{timing}->resetEncounter;
 	$self->{kore}->castLock->reset;
 	$self->{kore}->resetVolley;
 	$self->{kore}->ground->clearRejected;
@@ -74,10 +63,10 @@ sub mapChanged {
 }
 
 sub sync {
-	my ($self, $now) = @_;
+	my ($self, $now, %options) = @_;
 	my $kore = $self->{kore};
 	$self->_invalidatePlans;
-	$self->{ledger}->sync($kore->myWalls, $now,
+	$self->{ledger}->sync($kore->ground->ownWalls, $now, %options,
 		missingLevel => sub { $self->{transition}->requestedWallLevel($_[0], $now) });
 	return;
 }
@@ -93,7 +82,6 @@ sub lockSeconds {
 	return $self->{timing}->lockSeconds($skill);
 }
 
-# Keep separate maxima for normal attacks and skills from each listed monster.
 sub recordAttack {
 	my ($self, $now, $sourceID, $damage, $isSkill, $luckyDodge) = @_;
 	$self->_invalidatePlans;
@@ -137,7 +125,6 @@ sub canProtect {
 	return $self->nextAction($state, $now, 1) ? 1 : 0;
 }
 
-# Called when the idle planner has returned no action.
 sub shouldReportUnavailable {
 	my ($self, $state, $now) = @_;
 	return 0 if $now < ($self->{nextUnavailableNotice} || 0);
@@ -151,12 +138,6 @@ sub shouldReportUnavailable {
 sub pendingAction {
 	my ($self, $state, $now) = @_;
 	return $self->{transition}->pending($state, $now);
-}
-
-sub advance {
-	my ($self, $state, $now) = @_;
-	$self->{transition}->advance($state, $now);
-	return;
 }
 
 sub actionRequested {
@@ -174,39 +155,40 @@ sub wallRejected {
 	return;
 }
 
-sub _nearestThreat {
-	my ($self, $now, $map) = @_;
-	my $preferred = $self->{hold}->preferred($map, $now);
-	return $self->{kore}->nearestMonster($self->{settings}{monsters}, $preferred, $self->{settings}{planner}->distance);
-}
-
 sub candidateStrip { return $_[0]->_calculate('holdStrip', $_[1]) }
 
-sub updateHold {
-	my ($self, $state, $now) = @_;
-	return $self->{hold}->update($state, $now, sub { $self->candidateStrip($_[0]) });
+sub planningState {
+	my ($self, $now) = @_;
+	my $state = $self->state($now) or return;
+	my $strip = $self->{hold}->update($state, $now, sub { $self->candidateStrip($_[0]) });
+	$self->{transition}->advance($state, $now);
+	return ($state, $strip);
 }
 
 sub state {
 	my ($self, $now, $threat) = @_;
 	my $kore = $self->{kore};
 	my $map = $kore->mapName;
-	$threat ||= $self->_nearestThreat($now, $map) or return undef;
+	$threat ||= $kore->nearestMonster($self->{settings}{monsters},
+		$self->{hold}->preferred($map, $now), $self->{settings}{planner}->distance) or return undef;
 	my $profile = $self->{settings}{monsters}{ $threat->{nameID} };
+	my $seen = $self->{damageSeen}{ $threat->{nameID} } || {};
 	my $water = ($self->{settings}{waterOnly} || $profile->{planner}->prefersWater) ? $kore->water : undef;
 	my $me = $kore->me;
 	my $walking = $kore->walking;
+	my $ground = $kore->ground->inspect($me, $now);
 	return {
 		planner    => $profile->{planner},
 		holdStrip  => scalar $self->{hold}->cellsFor($map, $threat->{id}, $now),
 		me         => $me,
 		walking    => $walking,
-		foreignWall => !$walking && $kore->ground->foreignWallAt($me),
+		ownWall    => $ground->{ownWall},
+		foreignWall => !$walking && $ground->{foreignWall},
 		threat     => $threat,
 		engaged    => $threat->{engaged},
 		map        => $map,
 		walls      => $self->{ledger}->walls($now),
-		blocked    => $kore->ground->blocked($now),
+		blocked    => $ground->{blocked},
 		walkable   => $kore->walkable,
 		footing    => $self->{settings}{waterOnly} ? $water : undef,
 		water      => $water,
@@ -215,14 +197,9 @@ sub state {
 		attackRate => $self->{timing}->attackRate($now),
 		castSeconds => $self->lockSeconds('MG_SAFETYWALL'),
 		poolBase    => $kore->wallPoolBase,
-		meleeDamage => _most($profile->{damage}, $self->{damageSeen}{ $threat->{nameID} }{melee}),
-		skillDamage => _most($profile->{skillDamage}, $self->{damageSeen}{ $threat->{nameID} }{skill}),
+		meleeDamage => max(grep { defined } $profile->{damage}, $seen->{melee}),
+		skillDamage => max(grep { defined } $profile->{skillDamage}, $seen->{skill}),
 	};
-}
-
-sub _most {
-	my ($best) = sort { $b <=> $a } grep { defined } @_;
-	return $best;
 }
 
 1;

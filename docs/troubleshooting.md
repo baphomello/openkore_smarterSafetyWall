@@ -61,13 +61,22 @@ apply. OpenKore chooses the next skill using its combat settings and the
 available coverage. If the skill keeps waiting without a warning, check
 its range and other conditions in `attackSkillSlot`.
 
+## An out-of-range target is skipped
+
+OpenKore can pick a target already in reach while a protective wall is
+available. The deferred target becomes eligible again when the character
+reaches a new cell, the target moves, or the plugin can no longer provide
+protection. Check the skill's `maxDist` and whether its meeting cell fits
+the chosen pattern. A stationary `hold` stays on its chosen cell. See
+[Combat setup](configuration.md#combat-setup).
+
 ## Water Ball gets few hits or fails to start
 
 With `around`, enable `preferWater 1` in that monster's block to favor
 more surrounding water. Use `footing water` to require a water cell for
 the caster. Confirm that OpenKore's map data matches the cells recognized
-by your server. Reloading the plugin clears its remembered water
-failures.
+by your server. Restart OpenKore to clear remembered water failures.
+A settings reload keeps those observations.
 
 See [Mechanics](mechanics.md) for how the footprint and action lock affect
 Water Ball.

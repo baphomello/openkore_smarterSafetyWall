@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Architecture](architecture.md)
 
-## Completed in the current review
+## Validation history
 
 - The local lab harness puts its profile at `control/smarterSafetyWall.txt`.
   Installation checks cover the standard and cistern profiles and reject an incompatible
@@ -67,17 +67,14 @@
   reuses matching decisions across hooks in the same cycle. In a dry-map
   fixture with the same four hook calls, searches dropped from four to
   one per cycle. The plugin tracks Water Ball through its cast and hits.
-- Settings reloads keep the active encounter when validation fails.
-  Persistent failures leave longer intervals for ordinary combat before
-  the next wall attempt. EventMacro can query coverage by skill handle.
 - A full Hard Cisterna run in XKore 1 at 330 Flee and `hits 100` cleared the
   boss. One replacement was sent 0.6 ms after it entered the queue and
   was confirmed after 282 ms. The step took 170 ms and Water Ball began
   94 ms after arrival. The replacement was confirmed 16.4 s before the
   step was queued. The trace recorded at most one placement decision
   per active decision cycle in that run.
-- The batched notification fix has an independent
-  [OpenKore pull request](https://github.com/OpenKore/openkore/pull/4595).
+- OpenKore merged the batched notification fix as `48148f476`.
+  [OpenKore PR #4595](https://github.com/OpenKore/openkore/pull/4595).
 
 - A full XKore 1 run against Ancient Golden Thief Bug 3975 used 1,200,000
   HP, Fire 2, and the 330 Flee Wizard. The boss died 295 seconds after
@@ -109,10 +106,14 @@
   requesting the blocked approach. The server confirmed the replacement
   at the meeting cell before the character stepped onto it. OpenKore
   then selected the egg and killed it with Napalm Vulcan 5 from that wall.
+- A fixture with 76 ground units and three skill checks went from 13
+  ground-list scans to five per AI cycle, with the same slot decisions.
+  A headless local run confirmed a Safety Wall, reloaded the active
+  settings, and returned from the arena.
 
 ## Next
 
-Repeat the timing measurement across several swaps, maps and profiles.
-Record the gap from lock release to eligibility and how long each prepared
-wall stands unused. Capture a natively batched `09CA` to establish where
-the upstream issue occurs outside the controlled fixture.
+- Compare wall request, confirmation, and arrival times across maps and
+  profiles. Include how long a prepared wall stands unused.
+- Add a native batched `09CA` capture when one is available to extend the
+  coverage of the existing controlled replay.
