@@ -19,7 +19,9 @@ attack budget per monster. The beta supports solo wall management.
 
 Smarter Safety Wall in action during combat.
 
-![Smarter Safety Wall in action](assets/smarter-safety-wall.gif)
+<p align="center">
+  <img src="assets/smarter-safety-wall.gif" alt="Smarter Safety Wall in action">
+</p>
 
 ## Requirements
 
