@@ -15,14 +15,6 @@ Choose `kite` to move away from a monster, `around` to move near it, or `hold`
 to stay on a fixed cell or a short stretch along a map wall. Set a pattern and
 attack budget per monster. The beta supports solo wall management.
 
-## Example
-
-Smarter Safety Wall in action during combat.
-
-<p align="center">
-  <img src="assets/smarter-safety-wall.gif" alt="Smarter Safety Wall in action">
-</p>
-
 ## Requirements
 
 - OpenKore at [commit `1c49aede4`](https://github.com/OpenKore/openkore/commit/1c49aede4f6132cf40e272c1d7859c3b0c512eee) or newer.
@@ -71,6 +63,14 @@ For an existing settings file, see the
 | [Code of Conduct](CODE_OF_CONDUCT.md) | Community expectations and conduct reports |
 | [Security](SECURITY.md) | Supported code and private vulnerability reporting |
 | [Changelog](CHANGELOG.md) | Released and unreleased changes |
+
+## Example
+
+Smarter Safety Wall in action during combat.
+
+<p align="center">
+  <img src="assets/smarter-safety-wall.gif" alt="Smarter Safety Wall in action">
+</p>
 
 ## License
 
