@@ -134,8 +134,9 @@ long cast or volley, add its handle to `guard` in `smarterSafetyWall.txt`. The
 coverage check applies to OpenKore's `attackSkillSlot`, `attackComboSlot`,
 and `useSelf_skill` blocks during an engagement when the plugin can provide
 protection. OpenKore can choose unguarded self skills during a defensive
-step. An already sent skill keeps its place in the queue until OpenKore
-processes its result.
+step. If the server interrupts that step, the plugin replans after the skill
+lock clears. An already sent skill keeps its place in the queue until
+OpenKore processes its result.
 
 When an attack needs an approach the plugin vetoes, OpenKore can pick
 another target using its normal priorities. A nearby attack cell can

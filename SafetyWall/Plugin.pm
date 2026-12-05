@@ -77,6 +77,15 @@ sub load {
 			$args->{return} = 1 if $self->{kore}->inGame
 				&& AI::state() == AI::AUTO && $gate->vetoRoute($args->{args}, time);
 		}],
+		['packet/character_moves', sub {
+			$encounter->moveStarted($self->{kore}->moveDestination, time)
+				if !$_[1]{return} && $self->{kore}->inGame;
+		}],
+		['packet/actor_movement_interrupted', sub {
+			my $packet = $_[1];
+			$encounter->moveInterrupted($packet, time)
+				if !$packet->{return} && $self->{kore}->inGame && $self->{kore}->targetsMe($packet->{ID});
+		}],
 		['packet_attack', sub {
 			my $packet = $_[1];
 			my $luckyDodge = ($packet->{type} // 0) == ACTION_ATTACK_LUCKY;

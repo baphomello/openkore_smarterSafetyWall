@@ -147,6 +147,18 @@ sub actionRequested {
 	return;
 }
 
+sub moveStarted {
+	my ($self, $destination, $now) = @_;
+	$self->{transition}->moveStarted($destination, $now);
+	return;
+}
+
+sub moveInterrupted {
+	my ($self, $position, $now) = @_;
+	$self->_invalidatePlans if $self->{transition}->moveInterrupted($position, $now);
+	return;
+}
+
 sub wallRejected {
 	my ($self, $now, $locationFailure) = @_;
 	$self->_invalidatePlans;

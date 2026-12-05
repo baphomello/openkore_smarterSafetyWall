@@ -51,6 +51,10 @@ the wall's observed attacks.
   or generic rejection of the pending Safety Wall excludes its cell for
   ten seconds on the current map. Failed requests use a bounded retry delay
   while OpenKore can continue combat.
+- When the server acknowledges a defensive step and then stops the character
+  on a different cell, the plugin replans after any active skill lock. It
+  does not interrupt healing. Repeated interrupted steps use a short,
+  bounded retry delay and let OpenKore act during that pause.
 - For `kite` and `around`, the planner reserves the attacks expected during
   a step plus `spareHits`. A zero-damage skill hit can mark the current wall
   as spent immediately. `hold` uses the hit budget, projected damage pool,
@@ -96,3 +100,4 @@ and [volley timing](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27
 | Update interval | Poll every 0.15 seconds, with an immediate check on the first AI cycle after a lock clears. Hooks share a plan for matching state within a cycle. |
 | Confirmation window | A requested wall gets its estimated cast duration plus 2 seconds. A defensive step gets the estimated 1.5-second step plus 2 seconds. |
 | Retry delay | A rejected or overdue action starts a 3-second retry delay. Consecutive failures double that delay up to 24 seconds. A confirmed wall or map change resets it. |
+| Interrupted step | The first acknowledged interruption can be replanned immediately after the skill lock. Further interruptions wait 0.5, 1, 2, then at most 4 seconds; arrival or a map change resets this delay. |

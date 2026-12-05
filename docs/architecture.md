@@ -41,6 +41,8 @@
 5. The encounter waits for a server-confirmed wall or for the defensive
    step to finish. A rejected or overdue request opens a short retry
    window in which OpenKore is free to act without that protection.
+   A server-confirmed interrupted step is replanned after any skill lock;
+   repeated interruptions use a separate bounded delay.
 
 The planner works from coordinates, wall observations, attack estimates,
 and map predicates. It can be tested independently of packet decoding and
@@ -58,6 +60,7 @@ same scan so each decision uses a consistent view of the standing cell.
 | `checkSelfCondition` | Check defensive steps, wall position, and coverage before OpenKore selects an attack or guarded skill slot. |
 | `packet_attack`, `packet/skill_use` | Record incoming attacks. Water Ball's own damage packets include the caster's action delay. |
 | `packet/skill_cast`, `packet_skilluse`, `packet_castCancelled` | Track the announced cast, matching completion and cancellation. Periodic ground damage can arrive during another cast. |
+| `packet/character_moves`, `packet/actor_movement_interrupted` | Recognize a requested step acknowledged by the server and release it if the character stops before the destination. |
 | `packet_skillfail` | End a rejected wall request or record a Water Ball cause-zero failure against the current standing cell. |
 | `Network::Receive::map_changed` | Clear the map-specific encounter, including pending actions, incoming attack history, and unfinished locks. |
 | `%spells` | Observe ground occupancy and wall ownership, positions, and levels. |

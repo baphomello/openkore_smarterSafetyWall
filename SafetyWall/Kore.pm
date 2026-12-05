@@ -106,6 +106,10 @@ sub me {
 	return { %{ $char->position } };
 }
 
+sub moveDestination {
+	return $char && $char->{pos_to} ? { %{ $char->{pos_to} } } : undef;
+}
+
 sub walking {
 	return Utils::actorFinishedMovement($char) ? 0 : 1;
 }

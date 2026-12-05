@@ -119,14 +119,25 @@
   and attempted to teleport. A later `hits 20` profile made six successful
   swaps in the same fight. These observations do not establish that every
   interrupted step follows the same timing or that Heal caused the stop.
+- A controlled local server probe reproduced the sequence by sending Heal
+  immediately after the movement acknowledgement. The previous version
+  requested another step after 6.54 s and arrived protected after 6.77 s;
+  the candidate requested it after 0.62 s and arrived after 0.96 s. In a
+  separate automatic-attack run, Cold Bolt was requested 0.06 s after protected
+  arrival and dealt damage 0.63 s later. The probe
+  selected the target, injected attack observations to age the wall, and held
+  the attack slot until Heal was requested. The server supplied the wall,
+  movement, healing and damage events; arrival used OpenKore's finished
+  movement estimate.
+  In that automatic run, relative to the replacement-wall request, the
+  server confirmed the wall at 0.25 s, the step was requested at 0.56 s,
+  interrupted at 0.59 s, and retried at 1.18 s. Protected arrival was at
+  1.42 s, the attack request at 1.48 s and the damage at 2.05 s.
 
 ## Next
 
-- Reproduce an interrupted defensive step with an unguarded self skill.
-  Compare a bounded immediate retry against brief skill arbitration, while
-  ensuring urgent healing remains available and repeated failures cannot
-  loop. Check whether OpenKore needs a way to distinguish a temporarily
-  vetoed attack slot from a missing attack method before dropping the target.
+- Check whether OpenKore needs a way to distinguish a temporarily vetoed
+  attack slot from a missing attack method before dropping the target.
 - Compare wall request, confirmation, and arrival times across maps and
   profiles. Include how long a prepared wall stands unused.
 - Add a native batched `09CA` capture when one is available to extend the

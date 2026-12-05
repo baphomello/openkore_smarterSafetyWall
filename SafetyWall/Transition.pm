@@ -6,6 +6,8 @@ use warnings;
 use SafetyWall::Planner::Budget ();
 
 use constant CONFIRMATION_GRACE => 2;
+use constant INTERRUPT_RETRY_DELAY => 0.5;
+use constant MAX_INTERRUPT_RETRY_DELAY => 4;
 use constant RETRY_DELAY => 3;
 use constant MAX_RETRY_DELAY => 24;
 
@@ -33,6 +35,7 @@ sub advance {
 	if (_arrived($state, $action)) {
 		delete $self->{pending};
 		delete $self->{retryDelay} if $action->{type} eq 'wall';
+		delete $self->{interruptDelay} if $action->{type} eq 'move';
 	} elsif ($now >= $action->{until}) {
 		$self->_retryLater($action->{until});
 	}
@@ -60,6 +63,28 @@ sub requestedWallLevel {
 	my $action = $self->{pending} or return;
 	return unless $action->{type} eq 'wall' && $now <= $action->{until} && _sameCell($wall, $action);
 	return $action->{level};
+}
+
+sub moveStarted {
+	my ($self, $destination, $now) = @_;
+	my $action = $self->{pending} or return;
+	return unless $action->{type} eq 'move' && $now < $action->{until}
+		&& $destination && _sameCell($destination, $action);
+	$action->{started} = 1;
+	return;
+}
+
+sub moveInterrupted {
+	my ($self, $position, $now) = @_;
+	my $action = $self->{pending} or return;
+	return unless $action->{type} eq 'move' && $action->{started} && $now < $action->{until}
+		&& $position && !_sameCell($position, $action);
+	delete $self->{pending};
+	my $delay = $self->{interruptDelay} || 0;
+	$self->{retryAfter} = $now + $delay;
+	$delay = $delay ? 2 * $delay : INTERRUPT_RETRY_DELAY;
+	$self->{interruptDelay} = $delay > MAX_INTERRUPT_RETRY_DELAY ? MAX_INTERRUPT_RETRY_DELAY : $delay;
+	return 1;
 }
 
 sub rejectWall {
