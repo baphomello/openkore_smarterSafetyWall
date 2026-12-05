@@ -20,7 +20,6 @@ use SafetyWall::Settings;
 use constant DECISION_INTERVAL => 0.15;
 use constant RELEASE_VERSION => '0.1.0-beta';
 
-# Public eventMacro condition, based on the wall coverage for Lord of Vermilion.
 our $wallCovers = 1;
 my $active;
 

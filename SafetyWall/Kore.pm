@@ -114,7 +114,6 @@ sub walking {
 	return Utils::actorFinishedMovement($char) ? 0 : 1;
 }
 
-# The planner adds 300 per level of the observed wall.
 sub wallPoolBase {
 	return 65 * ($char->{int} + ($char->{int_bonus} || 0) + $char->{lv}) + $char->{sp_max};
 }

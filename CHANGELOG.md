@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Replan an acknowledged defensive step interrupted by the server, with
+  bounded delays after repeated interruptions.
 - Resume target selection when an attack approach is vetoed. Prepare a
   wall at a nearby eligible attack cell before stepping onto it.
 - Discard incoming attack pressure and unfinished skill locks when the

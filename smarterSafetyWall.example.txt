@@ -3,7 +3,6 @@
 
 pattern around
 
-# Set water to require water for ordinary placement.
 footing
 
 wallHug 0
@@ -11,15 +10,10 @@ distance 9
 secondsBeforeExpiry 4
 spareHits 2
 
-# An empty level uses the character's learned level.
 level
 
-# Set guard none to disable skill-duration checks.
 guard WZ_WATERBALL
-# Use gemstone none if your equipment or server waives Blue Gemstones.
 
-# Use the ID column from OpenKore's ml command.
-# An empty hits value uses Safety Wall level + 1.
 monster 3975 {
 	pattern around
 	hits

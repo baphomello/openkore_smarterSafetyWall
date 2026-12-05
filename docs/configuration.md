@@ -41,9 +41,8 @@ Keep one installed copy of the plugin.
 | `guard` | `WZ_WATERBALL` | Comma-separated skill handles that need enough protection for their cast or volley. Use `none` to disable the coverage check. |
 | `gemstone` | `auto` | Checks for Blue Gemstones and recognizes Into the Abyss. Use `none` when equipment or server rules waive the reagent. |
 
-The beta supports solo wall management. When the character is already
-standing on another caster's Safety Wall, OpenKore keeps control until the
-character moves or the wall disappears.
+The beta supports solo wall management. See [Mechanics](mechanics.md) for
+behavior on another caster's Safety Wall.
 
 ## Monster profiles
 
@@ -133,15 +132,11 @@ Keep the monster ID consistent with its wall profile. For a skill with a
 long cast or volley, add its handle to `guard` in `smarterSafetyWall.txt`. The
 coverage check applies to OpenKore's `attackSkillSlot`, `attackComboSlot`,
 and `useSelf_skill` blocks during an engagement when the plugin can provide
-protection. OpenKore can choose unguarded self skills during a defensive
-step. If the server interrupts that step, the plugin replans after the skill
-lock clears. An already sent skill keeps its place in the queue until
-OpenKore processes its result.
+protection. OpenKore can choose unguarded self skills during a defensive step
+and finishes processing skills it has already sent.
 
-When an attack needs an approach the plugin vetoes, OpenKore can pick
-another target using its normal priorities. A nearby attack cell can
-become a replacement wall if it fits the active pattern. Reaching that
-cell lets OpenKore reconsider the original target.
+See [Mechanics](mechanics.md#how-the-plugin-estimates-protection) for deferred
+approaches and interrupted steps.
 
 ### eventMacro integration
 

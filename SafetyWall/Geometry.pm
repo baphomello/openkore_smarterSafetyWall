@@ -41,7 +41,6 @@ sub pushStep {
 	return { x => $to->{x} - $vx, y => $to->{y} - $vy };
 }
 
-# The server stops knockback at the first blocked cell.
 sub pinned {
 	my ($cell, $from, $walkable) = @_;
 	my $step = pushStep($from, $cell) or return 0;
@@ -125,7 +124,6 @@ sub withinWallDistance {
 	return 0;
 }
 
-# Equal scores favor the nearer cell, then the first one visited.
 sub bestCell {
 	my ($from, $radius, $accept, $score) = @_;
 	my ($best, $bestScore, $bestDistance);

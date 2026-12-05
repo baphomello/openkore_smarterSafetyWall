@@ -15,7 +15,6 @@ sub new {
 	}, $class;
 }
 
-# Reserve enough time for a replacement when one is not ready before the lock.
 sub covers {
 	my ($self, $wall, $state, $seconds, $replacementReady) = @_;
 	if ($self->{holding}) {
@@ -28,6 +27,13 @@ sub covers {
 	}
 	$seconds += $state->{castSeconds} || 0 unless $replacementReady;
 	return $self->holds($wall, $state, $seconds);
+}
+
+sub canPrepareStep {
+	my ($self, $wall, $state) = @_;
+	my $cast = $state->{castSeconds} || 0;
+	return $self->{holding} ? $self->lastsThrough($wall, $state, $cast + STEP_SECONDS)
+		: $self->holds($wall, $state, $cast);
 }
 
 sub spentReason {

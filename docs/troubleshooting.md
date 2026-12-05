@@ -16,17 +16,16 @@
 ## The plugin says protection is unavailable
 
 OpenKore can continue with its own routes and skills. Check the Safety Wall
-level, SP and Blue Gemstones, then confirm that the current position or a
-nearby cell satisfies your profile. An explicit `holdAnchor` must be on the
-encounter map and meet any `wallDistance` and footing requirements. The
-plugin pauses briefly before retrying a rejected or overdue request.
+resources and placement conditions described below. The plugin pauses
+briefly before retrying a rejected or overdue request.
 
 ## The first wall never appears
 
 Confirm the character has learned Safety Wall, has enough SP and Blue
 Gemstones, and can cast the skill on the server. Check after-cast delay,
 movement, and other skills still in progress. For example, a Water Ball
-volley can keep the character busy after its initial cast ends.
+volley can keep the character busy after its initial cast ends. If your
+server or equipment waives the reagent, check the `gemstone` setting.
 
 Check the available standing cells. `footing water` requires water, and
 `wallHug` needs a suitable straight wall segment. For `hold` with

@@ -26,28 +26,20 @@
 
 ## Decision loop
 
-1. During an engagement, the plugin may stop an attack route while it has
-   usable protection or an achievable defensive action. When protection is
-   unavailable, OpenKore can continue with that route and choose its skills.
-2. The encounter samples the current skill lock and synchronizes its ledger
-   with the character's confirmed Safety Wall units. It prioritizes an
-   engaged monster the plugin can protect against, then applies hold
-   continuity and distance to select the profile.
-3. For `hold`, the encounter selects a strip where needed. A retained strip
-   stays associated with that actor on that map for two seconds after the
-   last observation. Character death or a map change clears it immediately.
-4. Once the character is free, the planner returns a cast, a move, or no
-   action. The adapter queues that action above OpenKore's ordinary tasks.
-5. The encounter waits for a server-confirmed wall or for the defensive
-   step to finish. A rejected or overdue request opens a short retry
-   window in which OpenKore is free to act without that protection.
-   A server-confirmed interrupted step is replanned after any skill lock;
-   repeated interruptions use a separate bounded delay.
+1. The encounter gathers the skill lock, confirmed walls, and threats,
+   selects a profile, and maintains any hold strip. Hooks share matching
+   decisions for the current cycle.
+2. The planner works from plain state and returns a cast, move, or no action.
+   The gate defers an attack or approach when protection is available or a
+   defensive action is feasible. The adapter queues actions ahead of ordinary
+   tasks when locks clear.
+3. The transition waits for confirmation or movement, handles failure and
+   interruption, and gives OpenKore time to act. The ledger records wall and
+   timing observations for the next decision.
 
-The planner works from coordinates, wall observations, attack estimates,
-and map predicates. It can be tested independently of packet decoding and
-skill scheduling. The ground adapter reads occupancy and ownership in the
-same scan so each decision uses a consistent view of the standing cell.
+The ground adapter reads occupancy and ownership in one scan. The planner
+can be tested independently of packet decoding and skill scheduling. See
+[Mechanics](mechanics.md) for replacement thresholds, timing, and retries.
 
 ## OpenKore integration
 
@@ -67,9 +59,6 @@ same scan so each decision uses a consistent view of the standing cell.
 | `Plugins::register` reload callback | Keep the active encounter while the new settings are parsed and validated. |
 | `SafetyWall::Plugin::covers($skill)` | Query current wall coverage for an eventMacro condition. The legacy `$wallCovers` scalar still reports the latest Lord of Vermilion estimate. |
 
-OpenKore retains its combat configuration. The adapter waits for the
-server's cast, volley, and movement state and lets OpenKore finish
-processing a skill that has already been sent. The slot checks run during
-skill selection. An eventMacro queries coverage at its trigger and `sl`
-schedules a separate task. The adapter reads `%spells` after the receiver
-registers ground units, so placement and wall confirmation see the entire batch.
+The adapter reads `%spells` after the receiver registers ground units, so
+placement and confirmation see the entire batch. An eventMacro queries
+coverage at its trigger; `sl` schedules a separate task.

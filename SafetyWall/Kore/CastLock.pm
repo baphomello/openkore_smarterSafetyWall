@@ -6,8 +6,6 @@ use warnings;
 use Globals qw($accountID $char);
 use Skill;
 
-# The server's action delay can outlast the post-delay icon for an instant cast.
-# Renewal adds the minimum attack motion at 190 ASPD to the reported motion.
 use constant MIN_ATTACK_MOTION => 100;
 
 sub new { return bless {}, $_[0] }
@@ -30,8 +28,6 @@ sub finished {
 	my ($self, $packet) = @_;
 	return unless ($packet->{sourceID} || '') eq $accountID;
 	my $cast = $self->{cast} or return;
-	# Damage from an older ground spell may be attributed to the caster.
-	# Only its location acknowledgement can complete a ground cast.
 	return unless $packet->{skillID} && $packet->{skillID} == $cast->{id} && $cast->{target} eq _target($packet);
 	return unless defined delete $cast->{castUntil};
 	return $cast->{id};

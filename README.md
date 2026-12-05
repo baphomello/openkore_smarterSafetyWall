@@ -58,15 +58,14 @@ For an existing settings file, see the
 | [Mechanics](docs/mechanics.md) | The protection model, sources, and the limits of packet-based estimates |
 | [Glossary](GLOSSARY.md) | Terms for protection, movement, and skill timing |
 | [Architecture](docs/architecture.md) | Module responsibilities, the planning loop, and OpenKore integration |
-| [Development plan](docs/roadmap.md) | Validation status and planned improvements |
+| [Development plan](docs/roadmap.md) | Planned improvements |
+| [Validation](docs/validation.md) | Recorded tests and lab measurements |
 | [Contributing](CONTRIBUTING.md) | How to report bugs, propose changes, and submit patches |
 | [Code of Conduct](CODE_OF_CONDUCT.md) | Community expectations and conduct reports |
 | [Security](SECURITY.md) | Supported code and private vulnerability reporting |
 | [Changelog](CHANGELOG.md) | Released and unreleased changes |
 
 ## Example
-
-Smarter Safety Wall in action during combat.
 
 <p align="center">
   <img src="assets/smarter-safety-wall.gif" alt="Smarter Safety Wall in action">

@@ -28,7 +28,6 @@ sub sync {
 
 sub attacked {
 	my ($self, $cell, $damage, $isSkill) = @_;
-	# A normal zero-damage packet can be a block or a dodge.
 	return if $damage;
 	my ($wall) = grep { $_->{x} == $cell->{x} && $_->{y} == $cell->{y} } values %{ $self->{walls} } or return;
 	$wall->{attacks}++;

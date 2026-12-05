@@ -43,7 +43,6 @@ sub target {
 	return;
 }
 
-# Casting while stepping can interrupt the move onto the new wall.
 sub slot {
 	my ($self, $args, $now) = @_;
 	my $prefix = $args->{prefix} || '';

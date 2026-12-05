@@ -1,0 +1,84 @@
+# Validation
+
+[Back to the README](../README.md) · [Development plan](roadmap.md) ·
+[Mechanics](mechanics.md)
+
+The automated suite covers the planner and registered OpenKore hooks,
+including 32-bit Perl 5.12. The measurements below are observations from
+an isolated rAthena lab, not guarantees for other servers or encounters.
+For the test command and reproduction details, see [Contributing](../CONTRIBUTING.md).
+
+## Server and integration checks
+
+- The lab loaded and reloaded its control-folder profile; installation checks
+  covered its standard and Cisterna profiles and rejected incompatible plugin
+  checkouts. A character without Safety Wall continued attacking when the
+  plugin yielded. A failed settings reload retained the active encounter and
+  wall. A level 7 wall retained its inferred level, age, and attack count
+  across a successful reload with a simulated missing level.
+- On OpenKore `69eed58e2`, the plugin reported the missing movement API while
+  the client still logged in. On the minimum supported revision `1c49aede4`,
+  it loaded a local profile and the server confirmed a wall.
+- A two-character run verified yielding on another caster's Safety Wall and
+  casting an owned wall after it disappeared. Other-character casts also
+  verified Safety Wall and Pneuma occupancy. Hook tests cover all patterns.
+- A guard fixture logged a 10-second action lock after 5.12 seconds of denial
+  at 1 attack/s; the same slot passed with a 0.25-second lock. A fixed-anchor
+  hold run used Storm Gust, and the lab confirmed 300 seconds of Mystical
+  Amplification after simulating a lost client status.
+- A grouped 42-byte `09CA` fixture with two Storm Gust units registered both,
+  but the original receiver notified only the last. A replay passed with the
+  fix merged in [OpenKore PR #4595](https://github.com/OpenKore/openkore/pull/4595)
+  (`48148f476`). The fixture deliberately grouped units; a native batched
+  server capture remains on the [plan](roadmap.md#next).
+- In a dry-map fixture, four equivalent hook checks shared one placement
+  decision instead of four per cycle. Another fixture with 76 ground units
+  and three skill checks reduced ground-list scans from 13 to five without
+  changing the slot decisions.
+
+## Wall timing
+
+Times are measured within each run; different rows describe different
+encounters and are not direct benchmarks against each other.
+
+| Scenario | Observations |
+| --- | --- |
+| Suppressed first request | OpenKore resumed after 2.95 s; the first retry restored protection at 8.66 s. In a separate hold run, those times were 2.60 s and 6.79 s. A separate server probe checked a wall request during and after the action animation. |
+| Hard Cisterna, 330 Flee, `hits 100` | A confirmed replacement stood 5.79 s before arrival. Water Ball started 0.06 s after arrival and first hit at 1.37 s. Another cleared run started Storm Gust 0.03 s after arrival. |
+| Hard Cisterna, 330 Flee, `hits 100` | One trace recorded 364 ms from Water Ball lock release to request, 30 ms to send, 239 ms to confirmation, 10.045 s waiting for the movement window, 219 ms from step to arrival, and 95 ms to the next Storm Gust lock. |
+| Hard Cisterna, XKore 1, 330 Flee, `hits 100` | A request was sent 0.6 ms after queuing and confirmed 282 ms later. The step took 170 ms, Water Ball started 94 ms after arrival, and the wall had been confirmed 16.4 s before the step. The run recorded at most one placement decision per active cycle. |
+| Ancient Golden Thief Bug 3975, XKore 1, 330 Flee | Against 1,200,000 HP and Fire 2, the boss died 295 s after the first wall request. Ten swaps had medians of 293 ms from send to confirmation, 197 ms from step to arrival, and 64 ms from arrival to offensive cast. |
+
+## Attack approaches and interrupted steps
+
+In Hard Cisterna on OpenKore `efbab6e52`, a Thief Bug Egg started ten cells
+away with a nine-cell attack range. OpenKore resumed Water Ball on the boss
+0.73 s after the blocked approach. The server confirmed a replacement at the
+meeting cell before the step; the Wizard then selected the egg and used
+Napalm Vulcan 5 from that wall.
+
+In a Maya XKore 1 run with plugin `2171b9f`, OpenKore `efbab6e52`, 380 Flee,
+and `hits 11`, Heal was requested 90 ms after a defensive step request. The
+server stopped movement at the original cell 20 ms later. The plugin retried
+after 6.62 s, while OpenKore dropped the target and attempted to teleport.
+A later `hits 20` run completed six swaps. These observations do not prove
+Heal caused the interruption or that its timing is universal.
+
+A controlled server probe reproduced the sequence by sending Heal after the
+movement acknowledgement. Before the fix, retry took 6.54 s and protected
+arrival 6.77 s; after the fix, those times were 0.62 s and 0.96 s. In a
+separate automatic-attack run, the wall was confirmed 0.25 s after its
+request, followed by the first step at 0.56 s, interruption at 0.59 s, retry
+at 1.18 s, protected arrival at 1.42 s, Cold Bolt request at 1.48 s, and
+damage at 2.05 s. The probe selected the target, injected attack observations
+to age the wall, and held the attack slot until Heal was requested. The server
+supplied wall, movement, healing, and damage events; arrival used OpenKore's
+finished movement estimate.
+
+A refactoring check used the same probe with the plugin working tree based on
+`684134234b`, OpenKore `efbab6e523`, rAthena lab `c8a929d5e0`, 32-bit Perl
+5.12, and XKore 0. The retry took 0.62 s, protected arrival 1.07 s, and the
+next attack was requested 0.09 s after arrival. The server reported damage.
+In a separate one-off comparison using seed `430821`, 1,200 generated states
+produced matching planner actions and coverage results before and after the
+refactoring.

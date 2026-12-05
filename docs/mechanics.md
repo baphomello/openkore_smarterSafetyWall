@@ -27,6 +27,10 @@ and records skills separately. Explicit Lucky Dodge results contribute only
 to the incoming attack rate. The configured `hits` is an estimate based on
 the wall's observed attacks.
 
+- An engaged listed monster in protection range takes priority over an idle
+  one. A `hold` strip and its anchor progress are retained for the same actor
+  and map for two seconds after it disappears from view. Character death or
+  a map change clears the selection.
 - A wall's age starts when its ground unit first appears to the plugin.
 - The reported wall level takes precedence. When it is missing, the plugin
   uses the level of its pending request on the same cell. When both sources

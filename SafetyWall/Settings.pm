@@ -13,8 +13,19 @@ use SafetyWall::Planner;
 use constant FILE => 'smarterSafetyWall.txt';
 use constant SAMPLE => 'smarterSafetyWall.example.txt';
 
-my %global = map { $_ => 1 } qw(pattern distance secondsBeforeExpiry spareHits wallHug level footing guard gemstone);
-my %profile = map { $_ => 1 } qw(pattern hits damage skillDamage wallDistance holdCells holdAnchor preferWater);
+my @globalChecks = (
+	[distance => qr/\A[1-9][0-9]*\z/, 'a positive integer'],
+	[secondsBeforeExpiry => qr/\A(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\z/, 'a non-negative number'],
+	[spareHits => qr/\A[0-9]+\z/, 'a non-negative integer'],
+	[wallHug => qr/\A[01]\z/, '0 or 1'],
+	[level => qr/\A(?:[1-9]|10)\z/, 'between 1 and 10'],
+	[footing => qr/\Awater\z/, "'water' or empty"],
+	[gemstone => qr/\A(?:auto|none)\z/, "'auto' or 'none'"],
+);
+my @damageKeys = qw(damage skillDamage);
+my @plannerKeys = qw(wallDistance holdCells holdAnchor preferWater);
+my %global = map { $_ => 1 } (qw(pattern guard), map { $_->[0] } @globalChecks);
+my %profile = map { $_ => 1 } (qw(pattern hits), @damageKeys, @plannerKeys);
 
 sub locate {
 	my ($class, $pluginFolder) = @_;
@@ -38,14 +49,7 @@ sub load {
 		unless eval { parseConfigFile($path, \%settings) };
 	for (values %settings) { $_ = undef if defined $_ && $_ eq '' }
 	_validateKeys(\%settings);
-	_check(\%settings, 'distance', qr/\A[1-9][0-9]*\z/, 'a positive integer');
-	_check(\%settings, 'secondsBeforeExpiry', qr/\A(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\z/, 'a non-negative number');
-	_check(\%settings, 'spareHits', qr/\A[0-9]+\z/, 'a non-negative integer');
-	_check(\%settings, 'wallHug', qr/\A[01]\z/, '0 or 1');
-	_check(\%settings, 'level', qr/\A(?:[1-9]|10)\z/, 'between 1 and 10');
-	_check(\%settings, 'footing', qr/\Awater\z/, "'water' or empty");
-
-	_check(\%settings, 'gemstone', qr/\A(?:auto|none)\z/, "'auto' or 'none'");
+	_check(\%settings, @$_) for @globalChecks;
 
 	my %options = (
 		dist         => $settings{distance},
@@ -62,12 +66,12 @@ sub load {
 		my $pattern = $settings{"monster_${i}_pattern"};
 		my $hits = $settings{"monster_${i}_hits"};
 		die "monster $id: hits must be a positive integer\n" if defined $hits && $hits !~ /^[1-9][0-9]*$/;
-		for my $key (qw(damage skillDamage)) {
+		for my $key (@damageKeys) {
 			my $value = $settings{"monster_${i}_$key"};
 			die "monster $id: $key must be a non-negative integer\n" if defined $value && $value !~ /\A[0-9]+\z/;
 		}
 
-		my %overrides = map { $_ => $settings{"monster_${i}_$_"} } qw(wallDistance holdCells holdAnchor preferWater);
+		my %overrides = map { $_ => $settings{"monster_${i}_$_"} } @plannerKeys;
 		my $planner = $default;
 		if (grep { defined } ($pattern, values %overrides)) {
 			$planner = eval { SafetyWall::Planner->new(%options, %overrides, pattern => $pattern // $settings{pattern}) };

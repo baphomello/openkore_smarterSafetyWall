@@ -18,6 +18,14 @@ my $ready = wall(4, 1);
 is_action($around->(walls => [wall(3, 1, attacks => 8), wall(1, 1)]), 'move', { x => 1, y => 1 }, 'a ready wall two cells away is used');
 is_action($around->(walls => [wall(3, 1, attacks => 8), wall(6, 1)]), 'wall', undef, 'one farther away is not');
 
+my %open = (me => { x => 5, y => 5 }, threat => { x => 5, y => 9 }, walkable => sub { 1 }, footing => undef);
+is_action($around->(%open, walls => [wall(5, 5, attacks => 8), wall(7, 5), wall(6, 5)]),
+	'move', { x => 6, y => 5 }, 'the closest eligible replacement wins regardless of input order');
+is_action($around->(%open, walls => [wall(5, 5, attacks => 8), wall(4, 5), wall(6, 5)]),
+	'move', { x => 4, y => 5 }, 'equidistant replacements preserve their input order');
+is_action($around->(%open, walls => [wall(5, 5, attacks => 8), wall(4, 5, attacks => 8), wall(7, 5)]),
+	'move', { x => 7, y => 5 }, 'a nearer spent wall does not hide an eligible replacement');
+
 # Patterns
 is($around->(hits => 60, walls => [wall(3, 1, age => 24.9, attacks => 29)]), undef,
 	'around waits for the same halfway threshold');

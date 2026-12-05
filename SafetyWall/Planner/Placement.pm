@@ -5,7 +5,6 @@ use warnings;
 
 use SafetyWall::Geometry qw(cellDistance pinned hugRun bestCell STEP_RANGE SEARCH_RANGE PULL_REACH);
 
-# Saturate the preference for long walls at a practical search length.
 use constant LONG_RUN => 60;
 use constant MIN_WALL_RUN => 3;
 
@@ -36,12 +35,15 @@ sub engaged {
 sub ready {
 	my ($self, $state, $radius, $filter) = @_;
 	my ($me, $threat) = @$state{qw(me threat)};
-	my ($nearest) = sort { cellDistance($a, $me) <=> cellDistance($b, $me) } grep {
-		my $distance = cellDistance($_, $me);
-		$distance >= 1 && $distance <= $radius && cellDistance($_, $threat) > 0
-			&& (!$filter || $filter->($_))
-			&& !$self->{budget}->spentReason($_, $state) && $self->canStand($state, $_)
-	} @{ $state->{walls} || [] };
+	my ($nearest, $nearestDistance);
+	for my $wall (@{ $state->{walls} || [] }) {
+		my $distance = cellDistance($wall, $me);
+		next unless $distance >= 1 && $distance <= $radius && cellDistance($wall, $threat) > 0;
+		next if $filter && !$filter->($wall);
+		next if $self->{budget}->spentReason($wall, $state) || !$self->canStand($state, $wall);
+		next if defined $nearestDistance && $distance >= $nearestDistance;
+		($nearest, $nearestDistance) = ($wall, $distance);
+	}
 	return $nearest;
 }
 

@@ -88,10 +88,8 @@ sub protectApproach {
 	my $ready = $placement->ready($state, $radius, sub { !cellDistance($_[0], $cell) });
 	return $placement->action('move', $ready, 'step onto a confirmed approach wall') if $ready;
 	return undef unless $state->{canCast} && $placement->free($state, $cell) && $budget->halfUsed($current, $state);
-	my $cast = $state->{castSeconds} || 0;
-	my $covered = $hold ? $budget->lastsThrough($current, $state, $cast + SafetyWall::Planner::Budget::STEP_SECONDS)
-		: $budget->holds($current, $state, $cast);
-	return $covered ? $placement->action('wall', $cell, 'prepare a wall at the attack position') : undef;
+	return $budget->canPrepareStep($current, $state)
+		? $placement->action('wall', $cell, 'prepare a wall at the attack position') : undef;
 }
 
 sub decide {
@@ -156,10 +154,7 @@ sub _recoverDryCell {
 	my $ready = $placement->ready($state, $radius, $wet);
 	return $placement->action('move', $ready, 'step off the dry cell onto a wet wall') if $ready;
 	return undef unless $state->{canCast};
-	my $cast = $state->{castSeconds} || 0;
-	my $covered = $hold ? $budget->lastsThrough($current, $state, $cast + SafetyWall::Planner::Budget::STEP_SECONDS)
-		: $budget->holds($current, $state, $cast);
-	my $next = $covered && $placement->nextCell($state, 1, $wet);
+	my $next = $budget->canPrepareStep($current, $state) && $placement->nextCell($state, 1, $wet);
 	return $next ? $placement->action('wall', $next, 'replace the wall on the dry cell') : undef;
 }
 

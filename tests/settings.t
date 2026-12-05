@@ -18,13 +18,23 @@ sub loadSettings {
 for my $case (
 	[{ disance => 9 }, qr/unknown setting 'disance'/],
 	[{ distance => -1 }, qr/distance must be a positive integer/],
+	[{ secondsBeforeExpiry => -0.5 }, qr/secondsBeforeExpiry must be a non-negative number/],
+	[{ spareHits => 1.5 }, qr/spareHits must be a non-negative integer/],
 	[{ wallHug => 2 }, qr/wallHug must be 0 or 1/],
 	[{ level => 11 }, qr/level must be between 1 and 10/],
 	[{ footing => 'Water' }, qr/footing must be 'water'/],
+	[{ gemstone => 'always' }, qr/gemstone must be 'auto' or 'none'/],
 	[{ guard => 'WZ_WATERBAL' }, qr/unknown guard skill 'WZ_WATERBAL'/],
 	[{ monster_0_hitz => '99' }, qr/monster 3975: unknown setting 'hitz'/],
+	[{ monster_0_hits => 0 }, qr/monster 3975: hits must be a positive integer/],
 	[{ monster_0_damage => 'heavy' }, qr/monster 3975: damage must be a non-negative integer/],
+	[{ monster_0_skillDamage => -1 }, qr/monster 3975: skillDamage must be a non-negative integer/],
+	[{ monster_0_holdCells => 0 }, qr/monster 3975: holdCells must be a positive integer/],
+	[{ monster_0_wallDistance => -1 }, qr/monster 3975: wallDistance must be a non-negative integer/],
+	[{ monster_0_holdAnchor => '1 x' }, qr/monster 3975: holdAnchor must be two non-negative coordinates/],
+	[{ monster_0_preferWater => 2 }, qr/monster 3975: preferWater must be 0 or 1/],
 	[{ monster_1 => 3975 }, qr/monster 3975 appears more than once/],
+	[{ distance => 0, wallHug => 2 }, qr/distance must be a positive integer/],
 ) {
 	eval { loadSettings($case->[0]) };
 	like($@, $case->[1], "$case->[1]");
@@ -34,6 +44,11 @@ my $valid = loadSettings({ guard => 'WZ_WATERBALL, WZ_STORMGUST', footing => 'wa
 	secondsBeforeExpiry => '1.5', monster_0_hits => 100 });
 is($valid->{monsters}{3975}{hits}, 100, 'the existing profile values load');
 ok($valid->{guard}{WZ_STORMGUST} && $valid->{waterOnly}, 'valid guard handles and water footing load');
+
+my $boundaries = loadSettings({ secondsBeforeExpiry => 0, spareHits => 0, level => 1,
+	wallHug => 0, gemstone => 'auto', monster_0_hits => 1, monster_0_damage => 0, monster_0_skillDamage => 0 });
+is($boundaries->{monsters}{3975}{hits}, 1, 'minimum attack budget is accepted');
+ok(!$boundaries->{withoutGemstone}, 'automatic gemstone checks remain enabled');
 
 {
 	no warnings 'redefine';
