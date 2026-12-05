@@ -2,7 +2,7 @@ package SafetyWall::Encounter;
 
 use strict;
 use warnings;
-use List::Util qw(max);
+use SafetyWall::Encounter::State;
 
 use SafetyWall::Approach;
 use SafetyWall::Cycle;
@@ -102,7 +102,7 @@ sub engagedNearby {
 }
 
 sub nextAction {
-	my ($self, $state, $now, $afterLock) = @_;
+	my ($self, $state, $now, $afterLock, $rotation) = @_;
 	return undef if $state->{foreignWall};
 	return undef if $self->pendingAction($state, $now) || $self->{transition}->coolingOff($state, $now);
 	my $kore = $self->{kore};
@@ -110,7 +110,12 @@ sub nextAction {
 	$state->{canCast} = $kore->canCast($level, $afterLock, $self->{settings}{withoutGemstone});
 	my $approach = $self->{approach};
 	my $action = $approach->hasVetoes && $self->engagedNearby($state) && $approach->action($state);
-	$action ||= $self->_calculate('decide', $state) or return undef;
+	$action ||= $self->_calculate('decide', $state);
+	for my $guarded (@{ $rotation || [] }) {
+		last if $action;
+		$action = $state->{planner}->rotateFor($state, @$guarded{qw(seconds skill)});
+	}
+	return undef unless $action;
 	# An uncovered approach only helps if we can put up a wall after moving.
 	return undef if $action->{type} eq 'move' && !$state->{canCast}
 		&& !grep { $_->{x} == $action->{x} && $_->{y} == $action->{y} } @{ $state->{walls} };
@@ -173,45 +178,12 @@ sub planningState {
 	my ($self, $now) = @_;
 	my $state = $self->state($now) or return;
 	my $strip = $self->{hold}->update($state, $now, sub { $self->candidateStrip($_[0]) });
-	$self->{transition}->advance($state, $now);
+	my $confirmation = $self->{transition}->advance($state, $now);
+	$self->{timing}->recordWallConfirmation($confirmation) if defined $confirmation;
+	$state->{placementSeconds} = $self->{timing}->wallConfirmationSeconds;
 	return ($state, $strip);
 }
 
-sub state {
-	my ($self, $now, $threat) = @_;
-	my $kore = $self->{kore};
-	my $map = $kore->mapName;
-	$threat ||= $kore->nearestMonster($self->{settings}{monsters},
-		$self->{hold}->preferred($map, $now), $self->{settings}{planner}->distance) or return undef;
-	my $profile = $self->{settings}{monsters}{ $threat->{nameID} };
-	my $seen = $self->{damageSeen}{ $threat->{nameID} } || {};
-	my $water = ($self->{settings}{waterOnly} || $profile->{planner}->prefersWater) ? $kore->water : undef;
-	my $me = $kore->me;
-	my $walking = $kore->walking;
-	my $ground = $kore->ground->inspect($me, $now);
-	return {
-		planner    => $profile->{planner},
-		holdStrip  => scalar $self->{hold}->cellsFor($map, $threat->{id}, $now),
-		me         => $me,
-		walking    => $walking,
-		ownWall    => $ground->{ownWall},
-		foreignWall => !$walking && $ground->{foreignWall},
-		threat     => $threat,
-		engaged    => $threat->{engaged},
-		map        => $map,
-		walls      => $self->{ledger}->walls($now),
-		blocked    => $ground->{blocked},
-		walkable   => $kore->walkable,
-		footing    => $self->{settings}{waterOnly} ? $water : undef,
-		water      => $water,
-		dryHere    => $water && $kore->knownDry($me),
-		hits       => $profile->{hits},
-		attackRate => $self->{timing}->attackRate($now),
-		castSeconds => $self->lockSeconds('MG_SAFETYWALL'),
-		poolBase    => $kore->wallPoolBase,
-		meleeDamage => max(grep { defined } $profile->{damage}, $seen->{melee}),
-		skillDamage => max(grep { defined } $profile->{skillDamage}, $seen->{skill}),
-	};
-}
+sub state { return SafetyWall::Encounter::State::build(@_) }
 
 1;

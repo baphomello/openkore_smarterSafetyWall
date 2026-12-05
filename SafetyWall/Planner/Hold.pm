@@ -80,7 +80,7 @@ sub decide {
 	return undef if $anchor && !@$strip;
 	if (@$strip) {
 		my $inside = _onHoldStrip($state, $me);
-		my $ready = $placement->ready($state, $inside ? 1 : STEP_RANGE);
+		my $ready = $state->{noRecoveryWall} ? undef : $placement->ready($state, $inside ? 1 : STEP_RANGE);
 		if (!$placement->engaged($state) && (!$inside || ($anchor && cellDistance($me, $anchor)))) {
 			my ($cell) = grep { $placement->canStand($state, $_) } ($anchor ? ($anchor) : @$strip);
 			return $placement->action('move', $cell, 'reach the hold strip') if $cell;
@@ -101,7 +101,7 @@ sub decide {
 			return $placement->action('wall', $next, 'prepare a wall in the hold strip') if $next;
 		}
 	} elsif ($self->{wallDistance} && !$placement->canStand($state, $me)) {
-		my $ready = $placement->ready($state, STEP_RANGE);
+		my $ready = $state->{noRecoveryWall} ? undef : $placement->ready($state, STEP_RANGE);
 		return $placement->action('move', $ready, 'step onto a confirmed wall near the map wall') if $ready;
 		return undef if $placement->engaged($state);
 		my $cell = bestCell($me, SEARCH_RANGE, sub { $placement->free($state, $_[0]) });

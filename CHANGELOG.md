@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Recover from displacement by returning to a wall, casting underfoot, or
+  comparing their estimated times, configurable globally or per monster.
+- Step onto a confirmed replacement sooner when an otherwise available
+  guarded attack or self skill only fits on the replacement.
 - Replan an acknowledged defensive step interrupted by the server, with
   bounded delays after repeated interruptions.
 - Resume target selection when an attack approach is vetoed. Prepare a

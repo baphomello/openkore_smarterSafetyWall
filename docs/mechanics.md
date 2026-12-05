@@ -65,7 +65,12 @@ the wall's observed attacks.
   and age when deciding whether a wall can outlast a cast or step.
 - A guarded skill reserves its measured lock as well as time for movement
   and any cast needed to prepare a replacement. Available walls and the
-  estimated attack rate can change whether a cast fits.
+  estimated attack rate can change whether a cast fits. If a guarded attack
+  or self skill is denied and OpenKore has no observed alternative action,
+  the plugin can step onto a confirmed replacement early when it can cover
+  that skill. Queued skills, available attacks, target conditions, and
+  cooldowns take precedence. Timed `autoCombo` windows retain the normal
+  replacement timing.
 - The adapter tracks an announced cast until matching completion,
   cancellation or elapsed cast time. A ground cast stays active while
   periodic hits from an older field arrive. For the Renewal action animation,
@@ -102,6 +107,7 @@ and [volley timing](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27
 | Hold | At least 3 cells for a normal strip, up to 5 by default. The hold cast check allows 1 second for recovery. |
 | Wall hug | At least 3 cells in the wall segment. The length score stops increasing at 60 cells. |
 | Update interval | Poll every 0.15 seconds, with an immediate check on the first AI cycle after a lock clears. Hooks share a plan for matching state within a cycle. |
-| Confirmation window | A requested wall gets its estimated cast duration plus 2 seconds. A defensive step gets the estimated 1.5-second step plus 2 seconds. |
+| Confirmation window | A requested wall gets its estimated cast duration plus 2 seconds. A defensive step gets 1.5 seconds or the estimated recovery walk time, whichever is longer, plus 2 seconds. |
 | Retry delay | A rejected or overdue action starts a 3-second retry delay. Consecutive failures double that delay up to 24 seconds. A confirmed wall or map change resets it. |
 | Interrupted step | The first acknowledged interruption can be replanned immediately after the skill lock. Further interruptions wait 0.5, 1, 2, then at most 4 seconds; arrival or a map change resets this delay. |
+| Recovery | `auto` compares the server-reported walk time per cell, including 1.4× diagonal steps, with the longest of the last 8 valid wall request-to-confirmation times. Samples over 10 s are discarded. Before any observation it uses the estimated Safety Wall lock; without a walk speed it assumes 0.12 s per cell. |

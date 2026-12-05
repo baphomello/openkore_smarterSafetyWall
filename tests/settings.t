@@ -8,6 +8,7 @@ use File::Spec;
 use File::Temp qw(tempdir);
 use Test::More;
 use SafetyWallTest::OpenKore qw(startEncounter messages);
+use SafetyWallTest::Planner qw(wall state_with is_action);
 use SafetyWall::Settings;
 
 sub loadSettings {
@@ -24,6 +25,7 @@ for my $case (
 	[{ level => 11 }, qr/level must be between 1 and 10/],
 	[{ footing => 'Water' }, qr/footing must be 'water'/],
 	[{ gemstone => 'always' }, qr/gemstone must be 'auto' or 'none'/],
+	[{ recovery => 'fast' }, qr/recovery must be return, cast, or auto/],
 	[{ guard => 'WZ_WATERBAL' }, qr/unknown guard skill 'WZ_WATERBAL'/],
 	[{ monster_0_hitz => '99' }, qr/monster 3975: unknown setting 'hitz'/],
 	[{ monster_0_hits => 0 }, qr/monster 3975: hits must be a positive integer/],
@@ -33,6 +35,7 @@ for my $case (
 	[{ monster_0_wallDistance => -1 }, qr/monster 3975: wallDistance must be a non-negative integer/],
 	[{ monster_0_holdAnchor => '1 x' }, qr/monster 3975: holdAnchor must be two non-negative coordinates/],
 	[{ monster_0_preferWater => 2 }, qr/monster 3975: preferWater must be 0 or 1/],
+	[{ monster_0_recovery => 'fast' }, qr/monster 3975: recovery must be return, cast, or auto/],
 	[{ monster_1 => 3975 }, qr/monster 3975 appears more than once/],
 	[{ distance => 0, wallHug => 2 }, qr/distance must be a positive integer/],
 ) {
@@ -49,6 +52,14 @@ my $boundaries = loadSettings({ secondsBeforeExpiry => 0, spareHits => 0, level 
 	wallHug => 0, gemstone => 'auto', monster_0_hits => 1, monster_0_damage => 0, monster_0_skillDamage => 0 });
 is($boundaries->{monsters}{3975}{hits}, 1, 'minimum attack budget is accepted');
 ok(!$boundaries->{withoutGemstone}, 'automatic gemstone checks remain enabled');
+
+my $recoveryState = state_with(walls => [wall(4, 1)], engaged => 1);
+my $globalRecovery = loadSettings({ recovery => 'cast', monster_0_pattern => 'around' });
+is_action($globalRecovery->{monsters}{3975}{planner}->decide($recoveryState), 'wall', { x => 3, y => 1 },
+	'a monster-specific pattern inherits global recovery');
+my $monsterRecovery = loadSettings({ recovery => 'cast', monster_0_pattern => 'around', monster_0_recovery => 'return' });
+is_action($monsterRecovery->{monsters}{3975}{planner}->decide($recoveryState), 'move', { x => 4, y => 1 },
+	'a monster can override global recovery');
 
 {
 	no warnings 'redefine';

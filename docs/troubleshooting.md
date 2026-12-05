@@ -53,12 +53,11 @@ the observed rate of incoming attacks. If the denials continue, each skill
 reports at most once every five seconds.
 
 The current wall must cover the cast or volley and leave time for any
-required replacement or step. A fresh wall may give the skill enough time
-when the current wall is worn. Sustained pressure can leave even a fresh
-wall with too little coverage. The normal wall replacement rules still
-apply. OpenKore chooses the next skill using its combat settings and the
-available coverage. If the skill keeps waiting without a warning, check
-its range and other conditions in `attackSkillSlot`.
+required replacement or step. A confirmed replacement may let the plugin
+step sooner. Sustained pressure can leave even a fresh wall with too little
+coverage. OpenKore chooses the next skill using its combat settings and the
+available coverage. If the skill keeps waiting without a warning, check its
+range and other conditions in `attackSkillSlot`.
 
 ## An out-of-range target is skipped
 

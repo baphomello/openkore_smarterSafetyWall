@@ -52,6 +52,21 @@ sub lockSeconds {
 	return max(@$samples);
 }
 
+sub recordWallConfirmation {
+	my ($self, $seconds) = @_;
+	return if !defined $seconds || $seconds < 0 || $seconds > MAX_LOCK;
+	my $samples = $self->{wallConfirmations} ||= [];
+	push @$samples, $seconds;
+	shift @$samples while @$samples > LOCK_SAMPLES;
+	return;
+}
+
+sub wallConfirmationSeconds {
+	my ($self) = @_;
+	my $samples = $self->{wallConfirmations};
+	return $samples && @$samples ? max(@$samples) : $self->lockSeconds('MG_SAFETYWALL');
+}
+
 sub attackRate {
 	my ($self, $now) = @_;
 	my $times = $self->{attackTimes};

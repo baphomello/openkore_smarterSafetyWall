@@ -82,3 +82,18 @@ next attack was requested 0.09 s after arrival. The server reported damage.
 In a separate one-off comparison using seed `430821`, 1,200 generated states
 produced matching planner actions and coverage results before and after the
 refactoring.
+
+For the subsequent recovery changes, a local XKore 0 probe on OpenKore
+`efbab6e523` and rAthena lab `c8a929d5e0` manually created a replacement
+wall and injected nine attack observations. After the guarded Cold Bolt was
+denied on the first wall, the character stepped onto the confirmed replacement
+and the server reported damage. A separate probe confirmed the same early
+rotation for guarded Heal, followed by a server-confirmed heal. Another
+probe confirmed that an alternative skill passing self conditions but limited
+to a different monster did not prevent the step or subsequent damage.
+Separate displacement probes used a passive egg, a manually commanded walk,
+and simulated engagement: `auto` returned to
+an unoccupied wall when one step was estimated at 0.15 s versus 0.25 s for
+the previous confirmation, and cast underfoot when five steps were estimated
+at 0.75 s versus 0.25 s. With another character occupying the old wall,
+`return` fell back to a new cast, which the server confirmed.

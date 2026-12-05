@@ -42,4 +42,16 @@ for my $i (1 .. 8) {
 }
 is($timing->lockSeconds('spell'), 1, 'only the last eight completed samples count');
 
+my $placement = SafetyWall::Timing->new;
+is($placement->wallConfirmationSeconds, 4, 'an unmeasured placement falls back to the wall lock');
+$placement->recordWallConfirmation(.2);
+$placement->recordWallConfirmation(.6);
+$placement->recordWallConfirmation(-1);
+$placement->recordWallConfirmation(11);
+is($placement->wallConfirmationSeconds, .6, 'the slowest recent valid confirmation is used');
+$placement->resetEncounter;
+is($placement->wallConfirmationSeconds, .6, 'completed confirmations survive a map change');
+$placement->recordWallConfirmation(.3) for 1 .. 8;
+is($placement->wallConfirmationSeconds, .3, 'only the last eight wall confirmations remain');
+
 done_testing;

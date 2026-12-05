@@ -33,16 +33,17 @@ sub engaged {
 }
 
 sub ready {
-	my ($self, $state, $radius, $filter) = @_;
+	my ($self, $state, $radius, $filter, $score) = @_;
 	my ($me, $threat) = @$state{qw(me threat)};
-	my ($nearest, $nearestDistance);
+	my ($nearest, $bestScore);
 	for my $wall (@{ $state->{walls} || [] }) {
 		my $distance = cellDistance($wall, $me);
 		next unless $distance >= 1 && $distance <= $radius && cellDistance($wall, $threat) > 0;
 		next if $filter && !$filter->($wall);
 		next if $self->{budget}->spentReason($wall, $state) || !$self->canStand($state, $wall);
-		next if defined $nearestDistance && $distance >= $nearestDistance;
-		($nearest, $nearestDistance) = ($wall, $distance);
+		my $value = $score ? $score->($wall) : $distance;
+		next if defined $bestScore && $value >= $bestScore;
+		($nearest, $bestScore) = ($wall, $value);
 	}
 	return $nearest;
 }

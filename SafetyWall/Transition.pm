@@ -18,7 +18,9 @@ sub start {
 	my $seconds = $action->{type} eq 'wall'
 		? $state->{castSeconds}
 		: SafetyWall::Planner::Budget::STEP_SECONDS;
-	$self->{pending} = { %$action, until => $now + $seconds + CONFIRMATION_GRACE };
+	$seconds = $action->{travelSeconds} if $action->{type} eq 'move'
+		&& ($action->{travelSeconds} || 0) > $seconds;
+	$self->{pending} = { %$action, requestedAt => $now, until => $now + $seconds + CONFIRMATION_GRACE };
 	return;
 }
 
@@ -36,6 +38,7 @@ sub advance {
 		delete $self->{pending};
 		delete $self->{retryDelay} if $action->{type} eq 'wall';
 		delete $self->{interruptDelay} if $action->{type} eq 'move';
+		return $now - $action->{requestedAt} if $action->{type} eq 'wall';
 	} elsif ($now >= $action->{until}) {
 		$self->_retryLater($action->{until});
 	}

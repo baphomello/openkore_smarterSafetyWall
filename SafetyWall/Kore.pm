@@ -11,6 +11,7 @@ use Skill;
 use Utils ();
 
 use SafetyWall::Kore::CastLock;
+use SafetyWall::Kore::AttackEligibility qw(attackSlotEligible);
 use SafetyWall::Kore::Ground;
 use SafetyWall::Kore::Routes qw(openkoreWalkOnTop isOpenkoreWalk dropAttackRoute attackApproach isPlayer canStep);
 use SafetyWall::Kore::Threats qw(monsterThreat nearestMonster monsterNameID);
@@ -112,6 +113,13 @@ sub moveDestination {
 
 sub walking {
 	return Utils::actorFinishedMovement($char) ? 0 : 1;
+}
+
+sub walkSpeed { return $char->{walk_speed} }
+
+sub skillOnCooldown {
+	my ($self, $handle) = @_;
+	return Misc->can('skillOnCooldown') ? Misc::skillOnCooldown(Skill->new(handle => $handle)) : 0;
 }
 
 sub wallPoolBase {

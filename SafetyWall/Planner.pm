@@ -7,6 +7,7 @@ use SafetyWall::Geometry qw(cellDistance pinned STEP_RANGE SEARCH_RANGE);
 use SafetyWall::Planner::Budget;
 use SafetyWall::Planner::Hold;
 use SafetyWall::Planner::Placement;
+use SafetyWall::Planner::Recovery;
 
 our @PATTERNS = qw(kite around hold);
 
@@ -17,6 +18,7 @@ sub new {
 		unless grep { $_ eq $pattern } @PATTERNS;
 	my $preferWater = $args{preferWater} // 0;
 	die "preferWater must be 0 or 1\n" unless $preferWater =~ /^[01]$/;
+	my $recovery = SafetyWall::Planner::Recovery->new($args{recovery});
 
 	my $hold = SafetyWall::Planner::Hold->new(%args);
 	my $budget = SafetyWall::Planner::Budget->new(%args, pattern => $pattern);
@@ -25,6 +27,7 @@ sub new {
 		dist        => $args{dist} // 9,
 		wallHug     => $args{wallHug} ? 1 : 0,
 		preferWater => $preferWater,
+		recovery    => $recovery,
 		hold        => $hold,
 		budget      => $budget,
 	}, $class;
@@ -76,6 +79,23 @@ sub wallsReady {
 	return $self->currentWallReady($state) || $self->{placement}->ready($state, SEARCH_RANGE) ? 1 : 0;
 }
 
+sub rotateFor {
+	my ($self, $state, $seconds, $skill) = @_;
+	return undef if $self->covers($state, $seconds);
+	my $placement = $self->{placement};
+	return undef unless $placement->currentWall($state);
+	my $radius = $self->{pattern} eq 'hold' ? 1 : STEP_RANGE;
+	return undef if $self->{pattern} eq 'hold' && @{ $state->{holdStrip} || [] } < 2;
+	my @walls = map { { %$_, age => $_->{age} + SafetyWall::Planner::Budget::STEP_SECONDS } } @{ $state->{walls} };
+	my $wall = $placement->ready($state, $radius, sub {
+		my ($candidate) = @_;
+		return 0 if $state->{canStep} && !$state->{canStep}->($candidate);
+		return 0 if ($skill // '') eq 'WZ_WATERBALL' && $state->{water} && !$state->{water}->(@$candidate{qw(x y)});
+		return $self->covers({ %$state, me => $candidate, walls => \@walls }, $seconds);
+	});
+	return $wall ? $placement->action('move', $wall, 'use the confirmed wall for a guarded skill') : undef;
+}
+
 sub protectApproach {
 	my ($self, $state, $cell) = @_;
 	my ($placement, $budget) = @$self{qw(placement budget)};
@@ -97,9 +117,15 @@ sub decide {
 	my ($placement, $budget) = @$self{qw(placement budget)};
 	my ($me, $threat) = @$state{qw(me threat)};
 	return undef unless $threat;
-	my $holding = $self->{pattern} eq 'hold' && $state->{holdStrip} && $placement->engaged($state);
-	return undef if !$holding && cellDistance($threat, $me) > $self->{dist};
 	my $current = $placement->currentWall($state);
+	my $displaced = !$current && $placement->engaged($state) && @{ $state->{walls} || [] };
+	my $holding = $self->{pattern} eq 'hold' && $state->{holdStrip} && $placement->engaged($state);
+	return undef if !$holding && !$displaced && cellDistance($threat, $me) > $self->{dist};
+	if ($displaced) {
+		my $recovery = $self->{recovery}->choose($state, $placement);
+		return $recovery if $recovery;
+		$state = { %$state, noRecoveryWall => 1 };
+	}
 	if ($current && $state->{dryHere}) {
 		my $recovery = $self->_recoverDryCell($state, $current);
 		return $recovery if $recovery;
@@ -108,7 +134,7 @@ sub decide {
 	my $standing = $placement->canStand($state, $me);
 
 	if (!$current) {
-		my $wall = $placement->ready($state, SEARCH_RANGE);
+		my $wall = $state->{noRecoveryWall} ? undef : $placement->ready($state, SEARCH_RANGE);
 		return $placement->engaged($state) ? $placement->action('move', $wall, 'back onto my wall') : undef if $wall;
 		my $waterCell = $placement->betterWaterCell($state, $standing);
 		return $placement->action('move', $waterCell, 'reach more water') if $waterCell;

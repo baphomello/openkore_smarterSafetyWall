@@ -5,12 +5,14 @@ use warnings;
 
 use AI ();
 use Log qw(warning);
+use SafetyWall::Gate::Rotation;
 
 use constant GUARD_NOTICE_INTERVAL => 5;
 
 sub new {
 	my ($class, $kore, $encounter) = @_;
-	return bless { kore => $kore, encounter => $encounter }, $class;
+	return bless { kore => $kore, encounter => $encounter,
+		rotation => SafetyWall::Gate::Rotation->new($kore, $encounter) }, $class;
 }
 
 sub useSettings {
@@ -23,8 +25,11 @@ sub useSettings {
 sub reset {
 	my ($self) = @_;
 	$self->{guardWait} = {};
+	$self->{rotation}->reset;
 	return;
 }
+
+sub rotation { return $_[0]{rotation} }
 
 sub target {
 	my ($self, $args, $now) = @_;
@@ -48,14 +53,23 @@ sub slot {
 	my $prefix = $args->{prefix} || '';
 	my ($slot) = $prefix =~ /^(attackSkillSlot|attackComboSlot|useSelf_skill)_\d+$/;
 	my $kore = $self->{kore};
-	return unless $slot && $kore->inGame && $args->{return};
+	my $rotation = $self->{rotation};
+	return unless $kore->inGame && $args->{return};
+	unless ($slot) {
+		$rotation->available(0) if $prefix =~ /^(?:useSelf_item|partySkill|monsterSkill|doCommand)_\d+$/;
+		return;
+	}
 	my $attack = $slot ne 'useSelf_skill';
 	my $skill = $kore->configuredSkill($prefix) or return;
 	my $guarded = $self->{settings}{guard}{$skill};
-	return unless $attack || $guarded;
+	unless ($attack || $guarded) {
+		$rotation->available(0);
+		return;
+	}
 	my $encounter = $self->{encounter};
 	my $state = $self->_protectedState($now);
 	unless ($state) {
+		$rotation->available($attack, $prefix, $skill);
 		delete $self->{guardWait}{$skill};
 		return;
 	}
@@ -65,15 +79,20 @@ sub slot {
 		$args->{return} = 0;
 		return;
 	}
-	return unless $guarded;
+	unless ($guarded) {
+		$rotation->available($attack, $prefix, $skill);
+		return;
+	}
 	my $seconds = $encounter->lockSeconds($skill);
 	if ($skill eq 'WZ_WATERBALL' && $state->{dryHere}) {
 		delete $self->{guardWait}{$skill};
 		$args->{return} = 0;
 	} elsif (!$state->{planner}->covers($state, $seconds)) {
 		$args->{return} = 0;
+		$rotation->denied($attack, $prefix, $skill, $seconds) unless $kore->skillOnCooldown($skill);
 		$self->_reportGuardWait($skill, $state, $seconds, $now);
 	} else {
+		$rotation->available($attack, $prefix, $skill);
 		delete $self->{guardWait}{$skill};
 	}
 	return;

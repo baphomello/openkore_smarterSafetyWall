@@ -55,6 +55,7 @@ sub load {
 	$self->{settingsFile} = $settingsFile;
 	my $gate = $self->{gate} ||= SafetyWall::Gate->new($self->{kore}, $encounter);
 	$gate->useSettings($settings);
+	my $rotation = $gate->rotation;
 	$active = $self;
 	weaken($active);
 	$self->{lastTick} = 0;
@@ -94,6 +95,9 @@ sub load {
 		['checkMonsterAutoAttack', sub { $gate->target($_[1], time) }],
 		['getBestTarget', sub { $gate->candidates($_[1], time) }],
 		['checkSelfCondition', sub { $gate->slot($_[1], time) }],
+		['AI::Attack::main', sub { $rotation->attackFinished($_[1]{target}, time) }],
+		['AI_post', sub { $rotation->finishCycle(time) }],
+		['packet_pre/sendAttack', sub { $rotation->attackSent }],
 		['Network::Receive::map_changed', sub { $encounter->mapChanged; $gate->reset }],
 	);
 	return 1;
@@ -126,6 +130,7 @@ sub _onAI {
 		delete $self->{wasBusy};
 		return;
 	}
+	$self->{gate}->rotation->beginCycle;
 	$encounter->beginCycle;
 	my $now = time;
 	my $due = $now - $self->{lastTick} >= DECISION_INTERVAL;
@@ -146,9 +151,13 @@ sub _onAI {
 			join(' ', map { "($_->{x}, $_->{y})" } @$strip)), 'info';
 	}
 	$self->_publishCoverage($state);
-	return if !$state || $busy;
+	if (!$state || $busy) {
+		$self->{gate}->rotation->take(undef, $now);
+		return;
+	}
 
-	my $action = $encounter->nextAction($state, $now);
+	my $rotation = $self->{gate}->rotation->take((AI::action() // '') eq 'skill_use' ? undef : $state, $now);
+	my $action = $encounter->nextAction($state, $now, 0, $rotation);
 	unless ($action) {
 		message "[$self->{name}] Protection unavailable. Yielding to OpenKore.\n", 'info'
 			if $encounter->shouldReportUnavailable($state, $now);

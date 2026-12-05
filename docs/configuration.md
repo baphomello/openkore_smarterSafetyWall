@@ -40,6 +40,7 @@ Keep one installed copy of the plugin.
 | `level` | Learned level | Safety Wall level to request, capped at the character's learned level. |
 | `guard` | `WZ_WATERBALL` | Comma-separated skill handles that need enough protection for their cast or volley. Use `none` to disable the coverage check. |
 | `gemstone` | `auto` | Checks for Blue Gemstones and recognizes Into the Abyss. Use `none` when equipment or server rules waive the reagent. |
+| `recovery` | `return` | When displaced, prefer a confirmed wall (`return`), cast underfoot (`cast`), or compare estimated times (`auto`). |
 
 The beta supports solo wall management. See [Mechanics](mechanics.md) for
 behavior on another caster's Safety Wall.
@@ -55,6 +56,7 @@ behavior on another caster's Safety Wall.
 | `wallDistance` | `0` | Maximum distance from a map wall for `hold`. `0` disables the distance check. `1` requires an adjacent cell. |
 | `holdAnchor` | Automatic | Exact starting cell for `hold`, written as `x y`. |
 | `damage`, `skillDamage` | Observed damage | Optional lower bounds for normal-attack and skill damage estimates in `hold`. Larger observed values take precedence. |
+| `recovery` | Global `recovery` | Override the recovery choice for this monster. |
 
 During an ordinary replacement, the second wall becomes eligible after
 half the current wall's duration or attack budget, whichever comes first.
@@ -84,6 +86,7 @@ monster 1235 {
     holdCells 4
     wallDistance 1
     holdAnchor 120 75
+    recovery auto
 }
 ```
 
@@ -93,6 +96,18 @@ footing checks. The plugin stays at the anchor if the surrounding strip is
 too short. Without an anchor, a strip shorter than three cells falls back to
 renewing the wall in place on an eligible cell. A smaller explicit
 `holdCells` value uses that smaller minimum.
+
+During an engagement, recovery considers confirmed, usable owned walls. A
+preferred option falls back to the other when unavailable. Casting requires
+resources and an eligible standing cell; returning requires a direct, clear
+path, an unoccupied destination, and a wall expected to last until arrival. Existing
+footing, `holdAnchor`, and `wallDistance` rules apply. If neither option is
+available, the planner may seek a compatible cell or yield to OpenKore. See
+[Mechanics](mechanics.md) for the timing estimates.
+
+The normal halfway threshold for preparing a replacement applies while the
+character remains on the current wall. After displacement, a recovery cast
+can be requested immediately.
 
 ### Water placement
 

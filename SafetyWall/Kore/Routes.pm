@@ -43,6 +43,10 @@ sub attackApproach {
 sub isPlayer { return $_[1] && $char && refaddr($_[1]) == refaddr($char) }
 
 # A direct step must not turn into a detour around an obstacle.
-sub canStep { return $field->checkPathFree($_[1], $_[2]) }
+sub canStep {
+	my ($self, $from, $to) = @_;
+	return 0 unless $field->checkPathFree($from, $to);
+	return Misc->can('isCellOccupied') && Misc::isCellOccupied($to, $char) ? 0 : 1;
+}
 
 1;

@@ -67,6 +67,18 @@ our (%settings, %hooks, %pluginCallbacks, @messages, $controlFile);
 	}
 	$INC{'Utils.pm'} = __FILE__;
 
+	package Utils::DataStructures;
+	use Exporter 'import';
+	our @EXPORT_OK = qw(existsInList);
+	sub existsInList {
+		my ($list, $value) = @_;
+		return scalar grep { lc($_) eq lc($value) } split /\s*,\s*/, $list;
+	}
+	$INC{'Utils/DataStructures.pm'} = __FILE__;
+
+	package Misc;
+	sub checkMonsterCondition { 1 }
+
 	package Skill;
 	sub new {
 		my ($class, %args) = @_;

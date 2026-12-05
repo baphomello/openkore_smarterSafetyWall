@@ -21,9 +21,10 @@ my @globalChecks = (
 	[level => qr/\A(?:[1-9]|10)\z/, 'between 1 and 10'],
 	[footing => qr/\Awater\z/, "'water' or empty"],
 	[gemstone => qr/\A(?:auto|none)\z/, "'auto' or 'none'"],
+	[recovery => qr/\A(?:return|cast|auto)\z/, "return, cast, or auto"],
 );
 my @damageKeys = qw(damage skillDamage);
-my @plannerKeys = qw(wallDistance holdCells holdAnchor preferWater);
+my @plannerKeys = qw(wallDistance holdCells holdAnchor preferWater recovery);
 my %global = map { $_ => 1 } (qw(pattern guard), map { $_->[0] } @globalChecks);
 my %profile = map { $_ => 1 } (qw(pattern hits), @damageKeys, @plannerKeys);
 
@@ -56,6 +57,7 @@ sub load {
 		expiryMargin => $settings{secondsBeforeExpiry},
 		spareHits    => $settings{spareHits},
 		wallHug      => $settings{wallHug},
+		recovery     => $settings{recovery},
 	);
 	my $default = SafetyWall::Planner->new(%options, pattern => $settings{pattern});
 	my %monsters;
@@ -74,6 +76,7 @@ sub load {
 		my %overrides = map { $_ => $settings{"monster_${i}_$_"} } @plannerKeys;
 		my $planner = $default;
 		if (grep { defined } ($pattern, values %overrides)) {
+			$overrides{recovery} //= $settings{recovery};
 			$planner = eval { SafetyWall::Planner->new(%options, %overrides, pattern => $pattern // $settings{pattern}) };
 			die "monster $id: $@" unless $planner;
 		}

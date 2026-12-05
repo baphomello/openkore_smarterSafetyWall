@@ -9,6 +9,7 @@ wallHug 0
 distance 9
 secondsBeforeExpiry 4
 spareHits 2
+recovery return
 
 level
 
