@@ -69,7 +69,8 @@ sub lastsThrough {
 		my ($melee, $skill) = map { $_ || 0 } @$state{qw(meleeDamage skillDamage)};
 		my $pool = 300 * $wall->{level} + $state->{poolBase};
 		my $drained = ($wall->{attacks} - ($wall->{skillAttacks} || 0)) * $melee + ($wall->{skillAttacks} || 0) * $skill;
-		my $coming = $attacks ? ($attacks - 1) * $melee + $skill : 0;
+		my $largest = $skill > $melee ? $skill : $melee;
+		my $coming = $attacks ? ($attacks - 1) * $melee + $largest : 0;
 		return 0 if $pool - $drained - $coming <= 0;
 	}
 	return 5 * $wall->{level} - $wall->{age} - $seconds > 1 ? 1 : 0;
@@ -83,7 +84,8 @@ sub halfUsed {
 
 sub _budget {
 	my ($self, $wall, $state) = @_;
-	return defined $state->{hits} ? $state->{hits} : $wall->{level} + 1;
+	my $budget = defined $state->{hits} ? $state->{hits} : $wall->{level} + 1;
+	return defined $wall->{hitLimit} && $wall->{hitLimit} < $budget ? $wall->{hitLimit} : $budget;
 }
 
 sub _reserve {

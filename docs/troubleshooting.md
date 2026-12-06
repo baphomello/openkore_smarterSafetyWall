@@ -36,14 +36,17 @@ Check the available standing cells. `footing water` requires water, and
 The console gives a reason for each attempted placement or move. Confirm
 that the replacement wall appears on the expected cell. A wall request
 in the log is an attempt. The ground unit confirms the server placed it.
-Safety Wall and Pneuma can occupy otherwise walkable cells. A rejected
-placement temporarily excludes its cell while the planner looks for another.
+Safety Wall, Pneuma, and visible Land Protector units can prevent placement
+on otherwise walkable cells. A rejected placement temporarily excludes its
+cell while the planner looks for another.
 
 Check `hits`, `spareHits`, and the incoming attack rate. The plugin accounts
 for time and attacks before a step. When attacks often miss, a slightly
 larger `hits` can match observed wall life better. When a wall breaks
 early, reduce the estimate and compare the next attempt. Skill hits or
-server-specific rules can shorten its life.
+server-specific rules can shorten its life. Other observed attackers can make
+the plugin use a lower effective budget than the selected monster's `hits`;
+see [the protection estimates](mechanics.md#how-the-plugin-estimates-protection).
 
 ## A guarded attack keeps waiting
 

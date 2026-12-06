@@ -3,10 +3,11 @@ package SafetyWall::Planner::Recovery;
 use strict;
 use warnings;
 
-use SafetyWall::Geometry qw(SEARCH_RANGE);
+use SafetyWall::Geometry qw(cellDistance bestCell SEARCH_RANGE);
 
 use constant DEFAULT_WALK_SPEED => 0.12;
 use constant DIAGONAL_COST => 1.4;
+use constant CAST_RANGE => 9;
 
 sub new {
 	my ($class, $mode) = @_;
@@ -22,7 +23,6 @@ sub choose {
 	my $travel = sub { return _travelSeconds($me, $_[0], $speed) };
 	my $wall = $placement->ready($state, SEARCH_RANGE, sub {
 		my ($candidate) = @_;
-		return 0 if $state->{canStep} && !$state->{canStep}->($candidate);
 		return $candidate->{age} + $travel->($candidate) < 5 * $candidate->{level};
 	}, $self->{mode} eq 'auto' ? $travel : undef);
 	my $canCast = $state->{canCast} && $placement->free($state, $me);
@@ -34,6 +34,19 @@ sub choose {
 	my $action = $placement->action('move', $wall, 'return to a confirmed wall');
 	$action->{travelSeconds} = $travel->($wall);
 	return $action;
+}
+
+sub leaveProtectedLand {
+	my ($self, $state, $placement) = @_;
+	return undef unless $state->{canCast};
+	my $me = $state->{me};
+	my $cell = bestCell($me, SEARCH_RANGE, sub {
+		return $placement->free($state, $_[0]) && $placement->reachable($state, $_[0]);
+	});
+	return undef unless $cell;
+	return $placement->action('wall', $cell, 'prepare a wall outside protected land')
+		if cellDistance($me, $cell) <= CAST_RANGE;
+	return $placement->action('move', $cell, 'reach a cell outside protected land');
 }
 
 sub _travelSeconds {

@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+- Account for multiple observed attackers when estimating wall budgets and
+  knockback direction, while preserving OpenKore's chosen attack target.
+- Avoid visible Land Protector cells and unreachable replacement walls;
+  recover after recent displacement even when the old wall has disappeared.
+- Discard cancelled or rejected skill-lock samples and account for observed
+  physical damage when estimating a `hold` wall's damage pool.
 - Recover from displacement by returning to a wall, casting underfoot, or
   comparing their estimated times, configurable globally or per monster.
 - Step onto a confirmed replacement sooner when an otherwise available

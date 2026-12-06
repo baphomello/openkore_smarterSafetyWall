@@ -3,7 +3,7 @@ package SafetyWall::Planner::Hold;
 use strict;
 use warnings;
 
-use SafetyWall::Geometry qw(cellDistance pinned hugStrip withinWallDistance bestCell
+use SafetyWall::Geometry qw(cellDistance pinned pinnedNearby hugStrip withinWallDistance bestCell
 	STEP_RANGE SEARCH_RANGE PULL_REACH);
 use SafetyWall::Planner::Budget ();
 
@@ -44,8 +44,7 @@ sub standingRule {
 
 sub permitsLongCast {
 	my ($self, $state) = @_;
-	return !$self->{wallDistance} || cellDistance($state->{threat}, $state->{me}) > 2
-		|| _pinned($state, $state->{me});
+	return !$self->{wallDistance} || pinnedNearby($state->{me}, $state->{threats} || [$state->{threat}], $state->{walkable});
 }
 
 sub strip {
@@ -82,7 +81,7 @@ sub decide {
 		my $inside = _onHoldStrip($state, $me);
 		my $ready = $state->{noRecoveryWall} ? undef : $placement->ready($state, $inside ? 1 : STEP_RANGE);
 		if (!$placement->engaged($state) && (!$inside || ($anchor && cellDistance($me, $anchor)))) {
-			my ($cell) = grep { $placement->canStand($state, $_) } ($anchor ? ($anchor) : @$strip);
+			my ($cell) = grep { $placement->canStand($state, $_) && $placement->reachable($state, $_) } ($anchor ? ($anchor) : @$strip);
 			return $placement->action('move', $cell, 'reach the hold strip') if $cell;
 			return undef if $anchor;
 		}
@@ -92,25 +91,26 @@ sub decide {
 			return undef;
 		}
 		if (!$current && !$inside && $anchor && $state->{canCast}
-			&& cellDistance($me, $anchor) <= STEP_RANGE && $placement->free($state, $anchor)) {
+			&& cellDistance($me, $anchor) <= STEP_RANGE && $placement->free($state, $anchor)
+			&& $placement->reachable($state, $anchor)) {
 			return $placement->action('wall', $anchor, 'prepare a wall at the hold anchor');
 		}
 		if ($current && $state->{canCast} && $budget->halfUsed($current, $state)
 			&& $budget->lastsThrough($current, $state, ($state->{castSeconds} || 0) + SafetyWall::Planner::Budget::STEP_SECONDS)) {
-			my $next = bestCell($me, 1, sub { cellDistance($_[0], $me) == 1 && $placement->free($state, $_[0]) });
+			my $next = bestCell($me, 1, sub { cellDistance($_[0], $me) == 1 && $placement->free($state, $_[0]) && $placement->reachable($state, $_[0]) });
 			return $placement->action('wall', $next, 'prepare a wall in the hold strip') if $next;
 		}
 	} elsif ($self->{wallDistance} && !$placement->canStand($state, $me)) {
 		my $ready = $state->{noRecoveryWall} ? undef : $placement->ready($state, STEP_RANGE);
 		return $placement->action('move', $ready, 'step onto a confirmed wall near the map wall') if $ready;
 		return undef if $placement->engaged($state);
-		my $cell = bestCell($me, SEARCH_RANGE, sub { $placement->free($state, $_[0]) });
+		my $cell = bestCell($me, SEARCH_RANGE, sub { $placement->free($state, $_[0]) && $placement->reachable($state, $_[0]) });
 		return $cell ? $placement->action('move', $cell, 'reach the map wall for hold') : undef;
 	}
 	return undef if $anchor && !_onHoldStrip($state, $me);
 	return undef if $current || !$state->{canCast};
 	if (!$placement->free($state, $me)) {
-		my $next = @$strip && bestCell($me, 1, sub { $placement->free($state, $_[0]) });
+		my $next = @$strip && bestCell($me, 1, sub { $placement->free($state, $_[0]) && $placement->reachable($state, $_[0]) });
 		return $next ? $placement->action('wall', $next, 'prepare a free wall in the hold strip') : undef;
 	}
 	return $placement->action('wall', $me, 'wall under me');
@@ -130,7 +130,8 @@ sub _pinned {
 	my ($state, $cell) = @_;
 	my ($threat, $walkable) = @$state{qw(threat walkable)};
 	return 0 unless pinned($cell, $threat, $walkable);
-	return !$threat->{destination} || pinned($cell, $threat->{destination}, $walkable);
+	return 0 if $threat->{destination} && !pinned($cell, $threat->{destination}, $walkable);
+	return pinnedNearby($cell, $state->{threats} || [$threat], $walkable);
 }
 
 1;

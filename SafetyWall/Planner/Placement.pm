@@ -39,6 +39,7 @@ sub ready {
 	for my $wall (@{ $state->{walls} || [] }) {
 		my $distance = cellDistance($wall, $me);
 		next unless $distance >= 1 && $distance <= $radius && cellDistance($wall, $threat) > 0;
+		next unless $self->reachable($state, $wall);
 		next if $filter && !$filter->($wall);
 		next if $self->{budget}->spentReason($wall, $state) || !$self->canStand($state, $wall);
 		my $value = $score ? $score->($wall) : $distance;
@@ -54,15 +55,23 @@ sub spare {
 	my ($spare) = grep {
 		my $distance = cellDistance($_, $me);
 		$distance >= 1 && $distance <= STEP_RANGE && cellDistance($_, $threat) > 0
-			&& !$self->{budget}->spentReason($_, $state) && $state->{walkable}->($_->{x}, $_->{y})
+			&& !$self->{budget}->spentReason($_, $state) && $self->reachable($state, $_)
+			&& $state->{walkable}->($_->{x}, $_->{y})
+			&& (!$state->{landProtected} || !$state->{landProtected}->(@{$_}{qw(x y)}))
 	} @{ $state->{walls} || [] };
 	return $spare;
+}
+
+sub reachable {
+	my ($self, $state, $cell) = @_;
+	return !$state->{canStep} || $state->{canStep}->($cell, $state->{me});
 }
 
 sub canStand {
 	my ($self, $state, $cell) = @_;
 	my ($walkable, $footing) = @$state{qw(walkable footing)};
 	return 0 unless $walkable->($cell->{x}, $cell->{y});
+	return 0 if $state->{landProtected} && $state->{landProtected}->(@$cell{qw(x y)});
 	return 0 if $footing && !$footing->($cell->{x}, $cell->{y});
 	if ($self->{hold}) {
 		my $eligible = $self->{hold}->standingRule($state, $cell);
@@ -91,6 +100,7 @@ sub betterWaterCell {
 	return undef unless $self->{pattern} eq 'around' && $self->{preferWater} && $water;
 	my $cell = bestCell($me, STEP_RANGE, sub {
 		return cellDistance($_[0], $threat) <= $self->{dist} && $self->free($state, $_[0])
+			&& $self->reachable($state, $_[0])
 			&& (!$state->{dryHere} || $water->(@{ $_[0] }{qw(x y)}));
 	}, sub { $self->_aroundScore($state, $_[0]) });
 	return $cell if $cell && ($state->{dryHere} || !$standing || _waterCount($cell, $water) > _waterCount($me, $water));
@@ -121,7 +131,7 @@ sub bestStandingCell {
 	my ($self, $state, $accept) = @_;
 	my $me = $state->{me};
 	my $score = $self->{wallHug} ? sub { 100 * $self->_run($state, $_[0]) - cellDistance($_[0], $me) } : undef;
-	return bestCell($me, SEARCH_RANGE, $accept, $score);
+	return bestCell($me, SEARCH_RANGE, sub { $accept->($_[0]) && $self->reachable($state, $_[0]) }, $score);
 }
 
 sub free {
@@ -145,7 +155,7 @@ sub nextCell {
 	for my $rule (@rules) {
 		my $free = sub {
 			return cellDistance($_[0], $me) > 0 && !$self->_taken($state, $_[0])
-				&& (!$filter || $filter->($_[0])) && $rule->($_[0]);
+				&& (!$filter || $filter->($_[0])) && $rule->($_[0]) && $self->reachable($state, $_[0]);
 		};
 		my $cell = $self->{pattern} eq 'kite'
 			? bestCell($me, 1, $free, sub { cellDistance($_[0], $threat) })

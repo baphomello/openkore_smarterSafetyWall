@@ -40,6 +40,20 @@ my ($hit) = @{ $skilled->walls(1) };
 is($hit->{attacks}, 2, 'a stopped skill counts as an attack');
 is($hit->{skillAttacks}, 1, 'and on its own; a skill that landed does not');
 
+my $sources = SafetyWall::Ledger->new;
+$sources->sync([{ id => 'one', x => 1, y => 1, level => 10 }, { id => 'two', x => 2, y => 1, level => 10 }], 0);
+$sources->attacked({ x => 1, y => 1 }, 0, 0, 1048);
+$sources->attacked({ x => 1, y => 1 }, 0, 1, 1097);
+$sources->attacked({ x => 1, y => 1 }, 0, 0, undef);
+$sources->attacked({ x => 1, y => 1 }, 100, 0, 9999);
+my %sources = map { $_->{id} => $_ } @{ $sources->walls(1) };
+is_deeply($sources{one}{attackTypes}, { 1048 => 1, 1097 => 1, 0 => 1 }, 'each wall retains the types of ambiguous hits, including unknown sources');
+ok(!$sources{two}{attackTypes}, 'observations are scoped to the wall that was hit');
+$sources->sync([{ id => 'two', x => 2, y => 1, level => 10 }], 2);
+$sources->sync([{ id => 'one', x => 1, y => 1, level => 10 }, { id => 'two', x => 2, y => 1, level => 10 }], 3);
+%sources = map { $_->{id} => $_ } @{ $sources->walls(3) };
+ok(!$sources{one}{attackTypes}, 'a newly observed wall does not inherit the old wall\'s sources');
+
 my $adopted = SafetyWall::Ledger->new;
 $adopted->sync([{ id => 'prior', x => 4, y => 1, level => 10 }], 100, inherited => 1);
 is($adopted->walls(100)->[0]{age}, 25, 'a wall inherited at load starts halfway through its expected life');

@@ -5,6 +5,11 @@ use warnings;
 
 sub new { return bless {}, $_[0] }
 
+sub threats {
+	my ($self, $key, $collect) = @_;
+	return $self->{threats}{$key} ||= $collect->();
+}
+
 sub calculate {
 	my ($self, $method, $state) = @_;
 	my $threat = $state->{threat};

@@ -50,7 +50,7 @@ behavior on another caster's Safety Wall.
 | Key | Default | Behavior |
 | --- | --- | --- |
 | `pattern` | Global `pattern` | `kite` picks a nearby cell farther from the monster. `around` steps near it. `hold` stays in a strip along a wall or renews on a single cell. |
-| `hits` | Wall level + 1 | Manual attack budget. It can be higher than the server's hit limit when many attacks miss. |
+| `hits` | Wall level + 1 | Estimated incoming-attack budget for this monster; it can exceed the server's hit limit when many attacks miss. Simultaneous attackers can reduce the effective budget. |
 | `preferWater` | `0` | With `around`, set `1` to favor cells with more water in their surrounding 5 × 5 area. |
 | `holdCells` | `5` | Maximum length of a `hold` strip. Use `1` to stay in one cell. |
 | `wallDistance` | `0` | Maximum distance from a map wall for `hold`. `0` disables the distance check. `1` requires an adjacent cell. |

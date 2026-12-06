@@ -51,6 +51,7 @@ sub mapChanged {
 	my ($self) = @_;
 	$self->endCycle;
 	delete $self->{nextUnavailableNotice};
+	delete $self->{lastProtected};
 	$self->{hold} = SafetyWall::HoldState->new;
 	$self->{ledger} = SafetyWall::Ledger->new;
 	$self->{timing}->resetEncounter;
@@ -82,14 +83,20 @@ sub lockSeconds {
 	return $self->{timing}->lockSeconds($skill);
 }
 
+sub discardLock {
+	my ($self, $skill) = @_;
+	$self->{timing}->discardLock($skill);
+	return;
+}
+
 sub recordAttack {
 	my ($self, $now, $sourceID, $damage, $isSkill, $luckyDodge) = @_;
 	$self->_invalidatePlans;
-	$self->{timing}->recordAttack($now);
-	$self->{ledger}->attacked($self->{kore}->me, $damage, $isSkill) unless $luckyDodge;
-	my $nameID = $damage && $damage > 0 && $self->{kore}->monsterNameID($sourceID);
-	if ($nameID && $self->{settings}{monsters}{$nameID}) {
-		my $seen = \$self->{damageSeen}{$nameID}{ $isSkill ? 'skill' : 'melee' };
+	my $nameID = $self->{kore}->monsterNameID($sourceID);
+	$self->{timing}->recordAttack($now, $nameID);
+	$self->{ledger}->attacked($self->{kore}->me, $damage, $isSkill, $nameID) unless $luckyDodge;
+	if ($damage && $damage > 0) {
+		my $seen = \$self->{damageSeen}{ $nameID || 0 }{ $isSkill ? 'skill' : 'melee' };
 		$$seen = $damage if !$$seen || $damage > $$seen;
 	}
 	return;
@@ -98,7 +105,8 @@ sub recordAttack {
 sub engagedNearby {
 	my ($self, $state) = @_;
 	return 0 unless $state && $state->{engaged};
-	return $state->{threat}{distance} <= $state->{planner}->distance || @{ $state->{holdStrip} || [] } ? 1 : 0;
+	return $state->{recentDisplacement} || $state->{threat}{distance} <= $state->{planner}->distance
+		|| @{ $state->{holdStrip} || [] } ? 1 : 0;
 }
 
 sub nextAction {
@@ -178,6 +186,7 @@ sub planningState {
 	my ($self, $now) = @_;
 	my $state = $self->state($now) or return;
 	my $strip = $self->{hold}->update($state, $now, sub { $self->candidateStrip($_[0]) });
+	SafetyWall::Encounter::State::rememberProtection($self, $state, $now);
 	my $confirmation = $self->{transition}->advance($state, $now);
 	$self->{timing}->recordWallConfirmation($confirmation) if defined $confirmation;
 	$state->{placementSeconds} = $self->{timing}->wallConfirmationSeconds;

@@ -27,10 +27,19 @@ and records skills separately. Explicit Lucky Dodge results contribute only
 to the incoming attack rate. The configured `hits` is an estimate based on
 the wall's observed attacks.
 
-- An engaged listed monster in protection range takes priority over an idle
-  one. A `hold` strip and its anchor progress are retained for the same actor
+- A listed monster known to have attacked the character takes priority over
+  a merely engaged or idle listed monster; distance breaks ties. A `hold`
+  strip and its anchor progress are retained for the same actor
   and map for two seconds after it disappears from view. Character death or
   a map change clears the selection.
+- For multiple attackers, each wall uses the smallest `hits` budget among the
+  selected monster, known nearby attackers, recent attack sources, and sources
+  that already produced an ambiguous hit on that wall. Unlisted or unknown
+  sources use the wall level plus one. The attack rate includes all observed
+  incoming attacks; `hold` also uses the largest configured or observed damage
+  among relevant sources. These are conservative estimates, not guarantees:
+  packets can be ambiguous, some attacks bypass Safety Wall, and the server's
+  actual rules can differ.
 - A wall's age starts when its ground unit first appears to the plugin.
 - The reported wall level takes precedence. When it is missing, the plugin
   uses the level of its pending request on the same cell. When both sources
@@ -47,7 +56,13 @@ the wall's observed attacks.
   prepare it at the usual replacement threshold and step onto it after
   the server confirms the wall. Reaching a new cell, target movement, or
   loss of viable protection makes the target eligible for selection again.
-- Placement skips Safety Wall cells and the 3 × 3 Pneuma footprint. While
+- Placement skips Safety Wall cells, the 3 × 3 Pneuma footprint, and visible
+  Land Protector ground-unit cells. If the character is on Land Protector,
+  the planner tries an eligible existing wall or prepares one outside the
+  observed area before stepping onto it. If the nearest eligible cell is
+  outside cast range, it can walk there first. It yields if no compatible
+  action is available. Only reported ground-unit cells are known; custom
+  server rules and effects outside visibility may differ. While
   the character stands on a visible Safety Wall cast by another player,
   the plugin leaves combat and movement to OpenKore. It resumes planning
   when the character leaves the cell or the wall disappears. Coverage
@@ -59,6 +74,11 @@ the wall's observed attacks.
   on a different cell, the plugin replans after any active skill lock. It
   does not interrupt healing. Repeated interrupted steps use a short,
   bounded retry delay and let OpenKore act during that pause.
+- After a recently protected, engaged character changes cell, recovery can
+  continue for up to five seconds on the same map and against the same
+  selected monster even if the old wall disappears or the monster is outside
+  activation distance. A monster moving away on its own does not start this
+  grace period. Recovery still requires a reachable, eligible destination.
 - For `kite` and `around`, the planner reserves the attacks expected during
   a step plus `spareHits`. A zero-damage skill hit can mark the current wall
   as spent immediately. `hold` uses the hit budget, projected damage pool,
@@ -75,7 +95,8 @@ the wall's observed attacks.
   cancellation or elapsed cast time. A ground cast stays active while
   periodic hits from an older field arrive. For the Renewal action animation,
   it uses the reported attack motion plus the 100 ms minimum motion at
-  190 ASPD alongside the server's post-delay status.
+  190 ASPD alongside the server's post-delay status. Interrupted or rejected
+  casts do not become completed skill-lock samples.
 
 ## Water Ball
 
@@ -103,7 +124,7 @@ and [volley timing](https://github.com/rathena/rathena/blob/6b917c1808cc93c65f27
 | Wall step | Up to 2 cells, with 1.5 seconds reserved for movement. |
 | Placement search | Up to 15 cells. Before engagement the planner keeps ordinary standing positions within 12 cells of the target. |
 | Attack rate | Measured over the last 5 seconds on the current map, including attacks received without a listed target. |
-| Skill lock | Longest of the last 8 completed observations for that skill. An unmeasured lock reserves 4 seconds. Samples longer than 10 seconds and locks still in progress on a map change are discarded. |
+| Skill lock | Longest of the last 8 completed observations for that skill. An unmeasured lock reserves 4 seconds. Samples longer than 10 seconds, interrupted or rejected casts, and locks still in progress on a map change are discarded. |
 | Hold | At least 3 cells for a normal strip, up to 5 by default. The hold cast check allows 1 second for recovery. |
 | Wall hug | At least 3 cells in the wall segment. The length score stops increasing at 60 cells. |
 | Update interval | Poll every 0.15 seconds, with an immediate check on the first AI cycle after a lock clears. Hooks share a plan for matching state within a cycle. |

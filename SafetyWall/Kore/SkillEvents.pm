@@ -6,6 +6,7 @@ use warnings;
 use Exporter 'import';
 use Time::HiRes qw(time);
 use Log qw(message);
+use Skill ();
 
 our @EXPORT_OK = qw(skillHooks);
 
@@ -13,8 +14,14 @@ use constant BASIC_FAILURE => 0;
 use constant POSITION_FAILURE => 26;
 
 sub skillHooks {
-	my ($kore, $name, $onDamage, $onWallFailure) = @_;
+	my ($kore, $name, $onDamage, $onWallFailure, $onAbort) = @_;
 	my $casts = $kore->castLock;
+	my $discard = sub {
+		my ($id) = @_;
+		return unless $id;
+		my $skill = Skill->new(idn => $id)->getHandle;
+		$onAbort->($skill) if defined $skill;
+	};
 	return (
 		['packet/skill_cast', sub {
 			my $packet = $_[1];
@@ -33,6 +40,7 @@ sub skillHooks {
 		['packet_skillfail', sub {
 			my ($id, $cause) = @{ $_[1] }{qw(skillID cause)};
 			$casts->failed($id);
+			$discard->($id);
 			$kore->resetVolley if defined $id && $id == SafetyWall::Kore::WATER_BALL_SKILL();
 			return $onWallFailure->(defined $cause && ($cause == BASIC_FAILURE || $cause == POSITION_FAILURE))
 				if $kore->isWallSkill($id);
@@ -41,6 +49,7 @@ sub skillHooks {
 		}],
 		['packet_castCancelled', sub {
 			my $id = $casts->cancelled($_[1]);
+			$discard->($id);
 			$kore->resetVolley if defined $id && $id == SafetyWall::Kore::WATER_BALL_SKILL();
 			$onWallFailure->() if $kore->isWallSkill($id);
 		}],

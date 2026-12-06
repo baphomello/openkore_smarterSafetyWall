@@ -58,11 +58,11 @@ sub attackFinished {
 		return;
 	}
 	return unless keys %{ $attempt->{denied} || {} };
-	my @locks = map { $attempt->{denied}{$_} }
+	my @locks = map { { %{ $attempt->{denied}{$_} }, attackTarget => $target->{ID} } }
 		grep { $self->{kore}->attackSlotEligible($_, $attempt->{denied}{$_}{skill}, $target, $args) }
 		sort keys %{ $attempt->{denied} };
 	return unless @locks;
-	$self->{intent} = { target => $target->{ID}, from => $self->{kore}->me, locks => \@locks, time => $now };
+	$self->{intent} = { from => $self->{kore}->me, locks => \@locks, time => $now };
 	return;
 }
 
@@ -76,9 +76,10 @@ sub finishCycle {
 	my $state = $self->{encounter}->state($now) or return;
 	return unless $state->{ownWall} && $self->{encounter}->engagedNearby($state);
 	my @locks = values %$denied;
-	push @locks, @{ $self->{intent}{locks} } if $self->{intent}
-		&& ($self->{intent}{target} // '') eq ($state->{threat}{id} // '');
-	$self->{intent} = { target => $state->{threat}{id}, from => $state->{me}, locks => \@locks, time => $now };
+	my $prior = $self->{intent};
+	push @locks, grep { defined $_->{attackTarget} } @{ $prior->{locks} }
+		if $prior && $now - $prior->{time} <= 1 && $prior->{from}{x} == $state->{me}{x} && $prior->{from}{y} == $state->{me}{y};
+	$self->{intent} = { selfThreat => $state->{threat}{id}, from => $state->{me}, locks => \@locks, time => $now };
 	return;
 }
 
@@ -86,9 +87,14 @@ sub take {
 	my ($self, $state, $now) = @_;
 	my $intent = delete $self->{intent} or return;
 	return unless $state && $state->{ownWall} && $now - $intent->{time} <= 1;
-	return unless ($state->{threat}{id} // '') eq ($intent->{target} // '');
 	return unless $state->{me}{x} == $intent->{from}{x} && $state->{me}{y} == $intent->{from}{y};
-	return $intent->{locks};
+	my @locks = grep {
+		defined $_->{attackTarget}
+			? (AI::action() // '') eq 'attack' && ((AI::args() || {})->{ID} // '') eq $_->{attackTarget}
+				&& $self->{kore}->monsterPosition($_->{attackTarget})
+			: ($state->{threat}{id} // '') eq ($intent->{selfThreat} // '')
+	} @{ $intent->{locks} };
+	return @locks ? \@locks : undef;
 }
 
 1;

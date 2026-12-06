@@ -3,7 +3,7 @@ package SafetyWall::Planner;
 use strict;
 use warnings;
 
-use SafetyWall::Geometry qw(cellDistance pinned STEP_RANGE SEARCH_RANGE);
+use SafetyWall::Geometry qw(cellDistance pinnedNearby STEP_RANGE SEARCH_RANGE);
 use SafetyWall::Planner::Budget;
 use SafetyWall::Planner::Hold;
 use SafetyWall::Planner::Placement;
@@ -56,7 +56,7 @@ sub covers {
 	my $placement = $self->{placement};
 	my $wall = $placement->currentWall($state) or return 0;
 	return 0 unless $placement->canStand($state, $me);
-	return 0 if $self->{wallHug} && cellDistance($threat, $me) <= 2 && !pinned($me, $threat, $state->{walkable});
+	return 0 if $self->{wallHug} && !pinnedNearby($me, $state->{threats} || [$threat], $state->{walkable});
 	my $replacement;
 	if ($self->{pattern} eq 'hold') {
 		return 0 unless $self->{hold}->permitsLongCast($state);
@@ -89,7 +89,6 @@ sub rotateFor {
 	my @walls = map { { %$_, age => $_->{age} + SafetyWall::Planner::Budget::STEP_SECONDS } } @{ $state->{walls} };
 	my $wall = $placement->ready($state, $radius, sub {
 		my ($candidate) = @_;
-		return 0 if $state->{canStep} && !$state->{canStep}->($candidate);
 		return 0 if ($skill // '') eq 'WZ_WATERBALL' && $state->{water} && !$state->{water}->(@$candidate{qw(x y)});
 		return $self->covers({ %$state, me => $candidate, walls => \@walls }, $seconds);
 	});
@@ -103,6 +102,7 @@ sub protectApproach {
 	my $radius = $self->{pattern} eq 'around' ? STEP_RANGE : 1;
 	return undef if cellDistance($state->{me}, $cell) > $radius
 		|| cellDistance($state->{threat}, $cell) > $self->{dist};
+	return undef unless $placement->reachable($state, $cell);
 	return undef if $hold && !@{ $state->{holdStrip} || [] };
 	my $current = $placement->currentWall($state) or return undef;
 	my $ready = $placement->ready($state, $radius, sub { !cellDistance($_[0], $cell) });
@@ -118,9 +118,15 @@ sub decide {
 	my ($me, $threat) = @$state{qw(me threat)};
 	return undef unless $threat;
 	my $current = $placement->currentWall($state);
-	my $displaced = !$current && $placement->engaged($state) && @{ $state->{walls} || [] };
+	my $displaced = !$current && $placement->engaged($state)
+		&& (@{ $state->{walls} || [] } || $state->{recentDisplacement});
 	my $holding = $self->{pattern} eq 'hold' && $state->{holdStrip} && $placement->engaged($state);
-	return undef if !$holding && !$displaced && cellDistance($threat, $me) > $self->{dist};
+	return undef if !$holding && !$displaced && !$state->{recentDisplacement}
+		&& cellDistance($threat, $me) > $self->{dist};
+	if ($state->{landProtected} && $state->{landProtected}->(@$me{qw(x y)})) {
+		return $self->{recovery}->choose($state, $placement)
+			|| $self->{recovery}->leaveProtectedLand($state, $placement);
+	}
 	if ($displaced) {
 		my $recovery = $self->{recovery}->choose($state, $placement);
 		return $recovery if $recovery;

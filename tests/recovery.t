@@ -62,6 +62,53 @@ subtest 'displacement can leave the configured activation range' => sub {
 	done_testing;
 };
 
+subtest 'a recent displacement can recover beyond range after the old wall disappears' => sub {
+	my $now = 100;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = sub { $now };
+	startEncounter(settings => { pattern => 'around', distance => 4, recovery => 'cast' });
+	my $plugin = SafetyWall::Plugin->new(name => 'smarterSafetyWall', settingsFile => 'fixture');
+	$plugin->load;
+	$Globals::spells{wall} = { ID => 'wall', sourceID => 'char', type => 126,
+		pos => { x => 5, y => 9 }, lvl => 10 };
+	hook('AI_start');
+	is(AI::action(), '', 'the character starts protected and engaged');
+	delete $Globals::spells{wall};
+	$Globals::char->{x} = 12;
+	$now += .2;
+	hook('AI_start');
+	is(AI::action(), 'skill_use', 'the displaced character can cast even after the old wall disappears');
+	is_deeply({ map { $_ => (AI::args() || {})->{$_} } qw(x y) }, { x => 12, y => 9 }, 'the new wall is underfoot');
+	AI::dequeue();
+	$Globals::spells{replacement} = { ID => 'replacement', sourceID => 'char', type => 126,
+		pos => { x => 12, y => 9 }, lvl => 10 };
+	$now += .2;
+	hook('AI_start');
+	ok($plugin->{encounter}->engagedNearby($plugin->{encounter}->state($now)), 'the engagement remains protected briefly after recovery');
+	$now += 6;
+	hook('AI_start');
+	ok(!$plugin->{encounter}->engagedNearby($plugin->{encounter}->state($now)), 'the out-of-range recovery grace is bounded');
+	done_testing;
+};
+
+subtest 'a monster retreating outside range does not simulate displacement' => sub {
+	my $now = 100;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = sub { $now };
+	my $boss = startEncounter(settings => { pattern => 'around', distance => 4, recovery => 'cast' });
+	my $plugin = SafetyWall::Plugin->new(name => 'smarterSafetyWall', settingsFile => 'fixture');
+	$plugin->load;
+	$Globals::spells{wall} = { ID => 'wall', sourceID => 'char', type => 126,
+		pos => { x => 5, y => 9 }, lvl => 10 };
+	hook('AI_start');
+	delete $Globals::spells{wall};
+	$boss->{x} = 12;
+	$now += .2;
+	hook('AI_start');
+	is(AI::action(), '', 'the activation range still applies when the character did not move');
+	done_testing;
+};
+
 subtest 'recovery respects an anchored hold' => sub {
 	my $planner = SafetyWall::Planner->new(pattern => 'hold', holdAnchor => '1 7', wallDistance => 1, recovery => 'cast');
 	my $state = hug_state(me => { x => 3, y => 7 }, threat => { x => 3, y => 8 },

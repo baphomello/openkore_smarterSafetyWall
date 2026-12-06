@@ -27,11 +27,12 @@ sub sync {
 }
 
 sub attacked {
-	my ($self, $cell, $damage, $isSkill) = @_;
+	my ($self, $cell, $damage, $isSkill, $monsterID) = @_;
 	return if $damage;
 	my ($wall) = grep { $_->{x} == $cell->{x} && $_->{y} == $cell->{y} } values %{ $self->{walls} } or return;
 	$wall->{attacks}++;
 	$wall->{skillAttacks}++ if $isSkill;
+	$wall->{attackTypes}{ $monsterID || 0 } = 1;
 	return;
 }
 

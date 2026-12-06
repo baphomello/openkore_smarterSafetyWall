@@ -13,6 +13,15 @@ $timing->recordAttack(4);
 is($timing->attackRate(5), 0.4, 'the five-second window includes its edge');
 is($timing->attackRate(6), 0.2, 'an old attack drops out of the rate');
 
+my $sources = SafetyWall::Timing->new;
+$sources->recordAttack(0, 1048);
+$sources->recordAttack(1, undef);
+$sources->recordAttack(5, 1097);
+is_deeply([sort $sources->recentAttackTypes(5)], [sort qw(0 1048 1097)], 'recent attacker types include unknown sources and the window edge');
+is_deeply([sort $sources->recentAttackTypes(5.1)], [sort qw(0 1097)], 'old attacker types expire');
+$sources->resetEncounter;
+is_deeply([$sources->recentAttackTypes(5.1)], [], 'map reset discards recent attacker types');
+
 my $withoutTarget = SafetyWall::Timing->new;
 $withoutTarget->recordAttack($_) for 0 .. 1000;
 # Inspect retention before asking for a rate, since the query also prunes it.

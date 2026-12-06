@@ -31,6 +31,26 @@ subtest 'a closer idle listed monster does not displace the active threat' => su
 	done_testing;
 };
 
+subtest 'threats are collected once for repeated checks in an AI cycle' => sub {
+	my $scans = 0;
+	no warnings 'redefine';
+	my $original = \&SafetyWall::Kore::nearestMonster;
+	local *SafetyWall::Kore::nearestMonster = sub { $scans++; return $original->(@_) };
+	beginEncounter(settings => { monster_1 => 3976 });
+	push @$Globals::monstersList, bless { ID => 'other', nameID => 3976, x => 8, y => 9,
+		dmgToYou => 1 }, 'SafetyWallTest::Actor';
+	$Globals::spells{current} = { ID => 'current', sourceID => 'char', type => 126,
+		pos => { x => 5, y => 9 }, lvl => 10 };
+	$scans = 0;
+	hook('AI_start');
+	attackAllowed() for 1 .. 3;
+	is($scans, 1, 'repeated guard checks reuse the threat snapshot');
+	hook('packet_attack', { sourceID => 'other', targetID => 'char', dmg => 0 });
+	attackAllowed();
+	is($scans, 2, 'incoming combat events invalidate the snapshot');
+	done_testing;
+};
+
 subtest 'hold retains its cells through brief loss of the same actor' => sub {
 	my $now = 100;
 	no warnings 'redefine';

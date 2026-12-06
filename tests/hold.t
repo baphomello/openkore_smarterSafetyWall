@@ -24,6 +24,10 @@ my %pool = (poolBase => 9860, meleeDamage => 750, skillDamage => 5000);
 ok($holdCovers->(3.9, %pool), 'the damage pool takes those attacks and a Magnum Break');
 ok(!$holdCovers->(3.9, %pool, walls => [wall(1, 4, attacks => 1, skillAttacks => 1)]), 'not after one Magnum Break already drained it');
 ok($holdCovers->(1, %pool, walls => [wall(1, 4, attacks => 1, skillAttacks => 1)]), 'which still leaves room for a short cast');
+ok(!$holdCovers->(0, attackRate => 1, hits => 100, poolBase => 3500, meleeDamage => 6500),
+	'one expected physical attack can exhaust the pool without a configured skill damage');
+ok(!$holdCovers->(1, attackRate => 1, hits => 100, poolBase => 3500, meleeDamage => 3300, skillDamage => 100),
+	'two physical attacks can exhaust the pool even when the known skill damage is smaller');
 ok(!$holdCovers->(3.9, walls => [wall(1, 4, age => 45)]), 'nor a wall about to run out');
 my $strip = $holder->holdStrip($holdState->(me => { x => 1, y => 7 }, threat => { x => 3, y => 7 }));
 is_deeply([sort { $a <=> $b } map { $_->{y} } @$strip], [5 .. 9], 'a long wall yields five contiguous hold cells');

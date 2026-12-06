@@ -15,10 +15,12 @@ sub new {
 }
 
 sub recordAttack {
-	my ($self, $now) = @_;
+	my ($self, $now, $monsterID) = @_;
 	my $times = $self->{attackTimes};
 	_pruneAttacks($times, $now);
 	push @$times, $now;
+	$self->{attackTypes}{ $monsterID || 0 } = $now;
+	$self->recentAttackTypes($now);
 	return;
 }
 
@@ -26,6 +28,7 @@ sub resetEncounter {
 	my ($self) = @_;
 	delete $self->{lock};
 	@{ $self->{attackTimes} } = ();
+	delete $self->{attackTypes};
 	return;
 }
 
@@ -43,6 +46,12 @@ sub sampleLock {
 		}
 	}
 	$self->{lock} = { skill => $skill, start => $now } if $skill;
+	return;
+}
+
+sub discardLock {
+	my ($self, $skill) = @_;
+	delete $self->{lock} if defined $skill && $self->{lock} && $self->{lock}{skill} eq $skill;
 	return;
 }
 
@@ -72,6 +81,13 @@ sub attackRate {
 	my $times = $self->{attackTimes};
 	_pruneAttacks($times, $now);
 	return @$times / RATE_WINDOW;
+}
+
+sub recentAttackTypes {
+	my ($self, $now) = @_;
+	my $types = $self->{attackTypes} || {};
+	delete @$types{grep { $now - $types->{$_} > RATE_WINDOW } keys %$types};
+	return keys %$types;
 }
 
 sub _pruneAttacks {

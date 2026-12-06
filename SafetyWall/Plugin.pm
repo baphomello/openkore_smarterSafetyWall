@@ -91,7 +91,8 @@ sub load {
 			my $luckyDodge = ($packet->{type} // 0) == ACTION_ATTACK_LUCKY;
 			$self->_onAttack(@$packet{qw(sourceID targetID dmg)}, 0, $luckyDodge);
 		}],
-		skillHooks($self->{kore}, $self->{name}, sub { $self->_onAttack(@_) }, sub { $encounter->wallRejected(time, @_) }),
+		skillHooks($self->{kore}, $self->{name}, sub { $self->_onAttack(@_) },
+			sub { $encounter->wallRejected(time, @_) }, sub { $encounter->discardLock(@_) }),
 		['checkMonsterAutoAttack', sub { $gate->target($_[1], time) }],
 		['getBestTarget', sub { $gate->candidates($_[1], time) }],
 		['checkSelfCondition', sub { $gate->slot($_[1], time) }],

@@ -7,6 +7,7 @@ use Globals qw($accountID %spells);
 
 use constant SAFETY_WALL_UNIT => 126;
 use constant PNEUMA_UNIT => 133;
+use constant LAND_PROTECTOR_UNIT => 157;
 use constant REJECTION_SECONDS => 10;
 
 sub new { return bless { rejected => {}, dry => {} }, $_[0] }
@@ -22,13 +23,18 @@ sub inspect {
 	my $rejected = $self->{rejected};
 	delete @$rejected{grep { $rejected->{$_} <= $now } keys %$rejected};
 	my %taken = %$rejected;
+	my %landProtector;
 	my ($ownWall, $visibleOwnWall, $foreignWall);
 	for my $unit (values %spells) {
 		my $type = $unit->{type};
-		next unless defined $type && ($type == SAFETY_WALL_UNIT || $type == PNEUMA_UNIT);
+		next unless defined $type && ($type == SAFETY_WALL_UNIT || $type == PNEUMA_UNIT || $type == LAND_PROTECTOR_UNIT);
 		my $position = $unit->{pos} or next;
 		my ($x, $y) = @$position{qw(x y)};
 		next unless defined $x && defined $y;
+		if ($type == LAND_PROTECTOR_UNIT) {
+			$landProtector{"$x,$y"} = $taken{"$x,$y"} = 1;
+			next;
+		}
 		if ($type == PNEUMA_UNIT) {
 			# The packet carries only the center of Pneuma's 3 x 3 footprint.
 			for my $dx (-1 .. 1) {
@@ -51,6 +57,7 @@ sub inspect {
 	}
 	return {
 		blocked     => sub { $taken{join(',', @_)} },
+		landProtected => sub { $landProtector{join(',', @_)} },
 		ownWall     => $ownWall,
 		foreignWall => $foreignWall && !$visibleOwnWall,
 	};

@@ -97,3 +97,41 @@ an unoccupied wall when one step was estimated at 0.15 s versus 0.25 s for
 the previous confirmation, and cast underfoot when five steps were estimated
 at 0.75 s versus 0.25 s. With another character occupying the old wall,
 `return` fell back to a new cast, which the server confirmed.
+
+## Multiple attackers and hostile skills
+
+Controlled XKore 0 probes used OpenKore master `a7cfa512f7`, rAthena lab
+`c8a929d5e0`, and 32-bit Perl 5.12:
+
+- Two passive eggs represented different monster profiles. The fixture marked
+  both as engaged and injected nine incoming attack observations. With the
+  positioning profile set to `hits 100` and the other attacker to `hits 20`,
+  the current wall's effective limit was 20. OpenKore selected the other
+  target; the plugin stepped onto an already confirmed replacement and the
+  server reported Cold Bolt damage. This validates the integration, not the
+  eggs' real combat behavior.
+- A second character cast Land Protector over the Wizard. With a passive
+  egg present, the plugin requested a wall outside the reported ground units;
+  the server confirmed it before the requested step and the character arrived
+  on it. The same probe also passed on the lab's OpenKore `efbab6e523`.
+- In isolated PvP, Spell Breaker interrupted a 2.236-second Safety Wall cast.
+  Its unknown lock estimate remained four seconds; the plugin retried after
+  3.03 seconds and the server confirmed the wall 2.26 seconds after the retry.
+- Jupitel Thunder displaced the Wizard two cells from a confirmed wall. The
+  plugin requested a wall underfoot after 0.12 seconds; that cast was interrupted.
+  It retried 3.12 seconds later and the server confirmed the new wall after
+  another 0.25 seconds. A passive egg's engagement was simulated for the probe.
+
+In a separate XKore 1 recording on the lab's OpenKore `efbab6e523`, a Wizard
+with 380 Flee faced GTB and Maya together. After Land Protector appeared under
+the Wizard, the server confirmed an outside wall 0.58 seconds after its
+request; the step was requested 0.59 seconds later. A GM interrupted a
+level 1 Safety Wall with Spell Breaker. OpenKore requested Quagmire 1.07
+seconds later, and a level 10 replacement was confirmed after 7.95 seconds.
+The Wizard died to Maya's 5,750-damage Grand Darkness before stepping onto
+that replacement, so the test did not confirm protected arrival after the
+interruption.
+
+Automated tests additionally exercise expired old walls, unreachable cells,
+Land Protector visibility, mixed attacker budgets, timing-sample cancellation,
+and `hold` damage estimates. Server results depend on the encounter and rules.
