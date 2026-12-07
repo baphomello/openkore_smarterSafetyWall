@@ -112,6 +112,11 @@ sub skillOnCooldown {
 	return Misc->can('skillOnCooldown') ? Misc::skillOnCooldown(Skill->new(handle => $handle)) : 0;
 }
 
+sub timedCombo {
+	my ($self, $prefix) = @_;
+	return $prefix =~ /\AattackComboSlot_\d+\z/ && $config{"${prefix}_autoCombo"} ? 1 : 0;
+}
+
 sub wallPoolBase {
 	return 65 * ($char->{int} + ($char->{int_bonus} || 0) + $char->{lv}) + $char->{sp_max};
 }

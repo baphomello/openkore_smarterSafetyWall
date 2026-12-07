@@ -91,6 +91,7 @@ sub load {
 		['checkMonsterAutoAttack', sub { $gate->target($_[1], time) }],
 		['getBestTarget', sub { $gate->candidates($_[1], time) }],
 		['checkSelfCondition', sub { $gate->slot($_[1], time) }],
+		['AI::Attack::shouldDeferSkill', sub { $gate->eligibleAttack($_[1], time) }],
 		['AI::Attack::main', sub { $rotation->attackFinished($_[1]{target}, time) if AI::state() == AI::AUTO }],
 		['AI_post', sub { $rotation->finishCycle(time) if AI::state() == AI::AUTO }],
 		['packet_pre/sendAttack', sub { $rotation->attackSent if AI::state() == AI::AUTO }],

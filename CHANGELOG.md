@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Use OpenKore's deferred-attack hook when available, retaining compatibility
+  with older builds.
 - Account for multiple observed attackers when estimating wall budgets and
   knockback direction, while preserving OpenKore's chosen attack target.
 - Avoid visible Land Protector cells and unreachable replacement walls;

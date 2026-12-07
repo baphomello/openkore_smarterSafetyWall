@@ -20,6 +20,9 @@ attack budget per monster. The beta supports solo wall management.
 - OpenKore at [commit `1c49aede4`](https://github.com/OpenKore/openkore/commit/1c49aede4f6132cf40e272c1d7859c3b0c512eee) or newer.
 - Perl 5.12 or newer and a character that has learned Safety Wall.
 
+OpenKore versions with [PR #4639](https://github.com/OpenKore/openkore/pull/4639)
+use native attack deferral; older supported versions use the plugin's fallback.
+
 ## Quick start
 
 1. Clone the repository into OpenKore's `plugins` directory.

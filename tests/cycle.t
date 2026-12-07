@@ -25,4 +25,18 @@ is($waterCycle->calculate('decide', $waterState), undef, 'the fresh wall is kept
 my $recovery = $waterCycle->calculate('decide', { %$waterState, waterConcern => 1 });
 is($recovery && $recovery->{type}, 'wall', 'new water observations invalidate the shared decision');
 
+subtest 'wall age is a cycle snapshot' => sub {
+	my $planner = SafetyWall::Planner->new(pattern => 'around');
+	my $state = state_with(planner => $planner, engaged => 1,
+		threat => { id => 'boss', x => 2, y => 2, engaged => 1 },
+		attackRate => .1, castSeconds => .2, walls => [wall(3, 1, age => 24.99)]);
+	my $cycle = SafetyWall::Cycle->new;
+	is($cycle->calculate('decide', $state), undef, 'the first decision waits for the halfway point');
+	my $later = { %$state, walls => [wall(3, 1, age => 25.01)] };
+	is($cycle->calculate('decide', $later), undef, 'the same cycle retains its wall snapshot');
+	is_action(SafetyWall::Cycle->new->calculate('decide', $later), 'wall', undef,
+		'the next cycle observes the crossed halfway point');
+	done_testing;
+};
+
 done_testing;

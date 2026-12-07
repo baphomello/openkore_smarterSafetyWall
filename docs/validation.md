@@ -74,10 +74,40 @@ XKore 0 sessions:
   and three skill checks reduced ground-list scans from 13 to five without
   changing the slot decisions.
 
+With the plugin working tree based on `a487b16`, a separate passive-egg
+probe simulated engagement and held Cold Bolt behind a 46-second guard. On
+OpenKore `23e8549ea`, a temporary plugin copy without its legacy timeout
+workaround lost the target after six seconds. With the deferred-skill hook
+later merged in OpenKore PR #4639, the target remained selected; lowering the
+guard allowed Cold Bolt to deal 300 damage. On OpenKore `efbab6e523`, the
+plugin's compatibility path also retained the target and resumed for 299
+damage. Both used XKore 0; the same comparison in XKore 1 used a passive
+Red Plant and simulated engagement.
+The baseline lost its target, while the hook retained it beyond the
+no-method timeout. After lowering the guard, the server confirmed 1 Cold Bolt
+damage; the plant takes one damage per hit.
+
 ## Wall timing
 
 Times are measured within each run; different rows describe different
 encounters and are not direct benchmarks against each other.
+
+An instrumented XKore 0 probe with the hook in a working tree based
+on OpenKore `23e8549ea` measured an interrupted step in a controlled encounter.
+It injected three attack observations and temporarily held attack selection.
+The replacement was requested 0.08 s after the observations and confirmed
+0.25 s later. After Heal interrupted the step, the retry was requested 0.03 s
+after Action Delay ended; protected arrival followed 0.17 s later, and Cold
+Bolt was requested in the same 0.01 s log interval. The server reported 408
+damage. In a separate run with the target explicitly selected, the next
+attack was requested 0.10 s after protected arrival. All six cycle lookups
+missed the cache; the planner spent 0.90 ms in total, and 23 ground inspections
+took 0.41 ms. These figures describe controlled runs and do not establish a
+general performance limit or benefit from a larger cache.
+
+Another automatic-target probe placed the lab GM beside the monster. OpenKore
+excluded that target under its player-distance rule; after the GM was added to
+the test profile's `tankersList`, automatic selection and damage resumed.
 
 | Scenario | Observations |
 | --- | --- |

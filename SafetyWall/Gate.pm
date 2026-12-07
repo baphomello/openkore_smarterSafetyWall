@@ -11,8 +11,9 @@ use constant GUARD_NOTICE_INTERVAL => 5;
 
 sub new {
 	my ($class, $kore, $encounter) = @_;
-	return bless { kore => $kore, encounter => $encounter,
-		rotation => SafetyWall::Gate::Rotation->new($kore, $encounter) }, $class;
+	my $native = AI::Attack->can('shouldDeferSkill') ? 1 : 0;
+	return bless { kore => $kore, encounter => $encounter, nativeAttackHook => $native,
+		rotation => SafetyWall::Gate::Rotation->new($kore, $encounter, $native) }, $class;
 }
 
 sub useSettings {
@@ -50,7 +51,7 @@ sub target {
 }
 
 sub slot {
-	my ($self, $args, $now) = @_;
+	my ($self, $args, $now, $nativeCall) = @_;
 	return unless AI::state() == AI::AUTO;
 	my $prefix = $args->{prefix} || '';
 	my ($slot) = $prefix =~ /^(attackSkillSlot|attackComboSlot|useSelf_skill)_\d+$/;
@@ -62,6 +63,7 @@ sub slot {
 		return;
 	}
 	my $attack = $slot ne 'useSelf_skill';
+	return if $attack && $self->{nativeAttackHook} && !$nativeCall;
 	my $skill = $kore->configuredSkill($prefix) or return;
 	my $guarded = $self->{settings}{guard}{$skill};
 	unless ($attack || $guarded) {
@@ -97,12 +99,22 @@ sub slot {
 		}
 		$rotation->deferAttack($attack, $prefix, $skill);
 		$args->{return} = 0;
-		$rotation->denied($attack, $prefix, $skill, $seconds) unless $kore->skillOnCooldown($skill);
+		$rotation->denied($attack, $prefix, $skill, $seconds)
+			unless $kore->skillOnCooldown($skill) || ($nativeCall && $kore->timedCombo($prefix));
 		$self->_reportGuardWait($skill, $state, $seconds, $now);
 	} else {
 		$rotation->available($attack, $prefix, $skill);
 		delete $self->{guardWait}{$skill};
 	}
+	return;
+}
+
+sub eligibleAttack {
+	my ($self, $event, $now) = @_;
+	return unless $self->{nativeAttackHook} && $self->{kore}->isPlayer($event->{actor});
+	my $slot = { prefix => $event->{prefix}, return => 1 };
+	$self->slot($slot, $now, 1);
+	$event->{defer} = 1 unless $slot->{return};
 	return;
 }
 

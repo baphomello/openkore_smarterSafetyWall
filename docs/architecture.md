@@ -17,7 +17,7 @@
 | [Ground](../SafetyWall/Kore/Ground.pm) and [Water](../SafetyWall/Kore/Water.pm) | Read ground occupancy and ownership, track rejected cells, and keep temporary water-failure observations. |
 | [SkillEvents](../SafetyWall/Kore/SkillEvents.pm) and [CastLock](../SafetyWall/Kore/CastLock.pm) | Read the character's casting and action animation from server packets. |
 | [Events](../SafetyWall/Kore/Events.pm) | Adapt ground and movement notifications to encounter observations. |
-| [AttackEligibility](../SafetyWall/Kore/AttackEligibility.pm) | Check attack candidates and adapt OpenKore's no-method timeout during a guard delay. |
+| [AttackEligibility](../SafetyWall/Kore/AttackEligibility.pm) | Check attack candidates and adapt the no-method timeout on OpenKore versions without the deferred-skill hook. |
 | [Encounter](../SafetyWall/Encounter.pm), [Events](../SafetyWall/Encounter/Events.pm), and [State](../SafetyWall/Encounter/State.pm) | Coordinate the encounter, record events, and build the current planning snapshot. |
 | [HoldState](../SafetyWall/HoldState.pm) and [Retreat](../SafetyWall/Retreat.pm) | Retain the selected hold strip and recognize an OpenKore retreat. |
 | [Ledger](../SafetyWall/Ledger.pm) and [Timing](../SafetyWall/Timing.pm) | Record wall ages and attacker types, recent attack pressure, and valid skill-lock samples. |
@@ -40,11 +40,17 @@
    interruption, and gives OpenKore time to act. The ledger records wall and
    timing observations for the next decision.
 
-The ground adapter reads occupancy and ownership in one scan. The planner
-can be tested independently of packet decoding and skill scheduling. See
+Within an AI cycle, cached decisions treat wall age as a snapshot. The next
+cycle recomputes it; attack and wall observations invalidate the current
+cycle immediately. The ground adapter reads occupancy and ownership in one
+scan. The planner can be tested independently of packet decoding and skill
+scheduling. See
 [Mechanics](mechanics.md) for replacement thresholds, timing, and retries.
 
 ## OpenKore integration
+
+The deferred-skill hook was merged in [OpenKore PR #4639](https://github.com/OpenKore/openkore/pull/4639).
+The plugin uses its compatibility path on older supported versions.
 
 | Hook or data | Purpose |
 | --- | --- |
@@ -52,7 +58,8 @@ can be tested independently of packet decoding and skill scheduling. See
 | `mainLoop_post` | Release the decisions shared by hooks within one AI cycle. |
 | `checkMonsterAutoAttack` | Delay the selection of a listed passive monster while the plugin can prepare the first wall. |
 | `getBestTarget` | Temporarily exclude a target whose approach the plugin vetoed. OpenKore ranks the remaining targets. |
-| `checkSelfCondition` | Check defensive steps, wall position, and coverage before skill selection; preserve an eligible attack target during a temporary veto. |
+| `checkSelfCondition` | Check self skills and, without the deferred-skill hook, attack skills before selection. |
+| `AI::Attack::shouldDeferSkill` | When available, defer an eligible attack skill while OpenKore preserves the target and considers alternatives. |
 | `AI::Attack::main`, `AI_post`, `packet_pre/sendAttack` | Observe attack selection and consider an early wall change. |
 | `packet_attack`, `packet/skill_use` | Record incoming attacks. Water Ball's own damage packets include the caster's action delay. |
 | `packet/skill_cast`, `packet_skilluse`, `packet_castCancelled` | Track casts and discard the matching unfinished timing sample on cancellation. Periodic ground damage can arrive during another cast. |

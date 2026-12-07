@@ -80,19 +80,20 @@ our (%settings, %hooks, %pluginCallbacks, @messages, $controlFile);
 	sub checkMonsterCondition { 1 }
 
 	package Skill;
+	my %skillIDs = (MG_SAFETYWALL => 12, MG_COLDBOLT => 14, MG_FIREBOLT => 19,
+		MG_LIGHTNINGBOLT => 20, WZ_WATERBALL => 86, WZ_STORMGUST => 89, WZ_QUAGMIRE => 92);
+	my %skillHandles = reverse %skillIDs;
 	sub new {
 		my ($class, %args) = @_;
 		die "No valid skill identifier specified.\n" unless $args{auto} || $args{handle} || $args{idn};
 		return bless \%args, $class;
 	}
 	sub getHandle {
-		return $_[0]{auto} || $_[0]{handle} || { 12 => 'MG_SAFETYWALL', 86 => 'WZ_WATERBALL', 89 => 'WZ_STORMGUST',
-			92 => 'WZ_QUAGMIRE' }->{$_[0]{idn}};
+		return $_[0]{auto} || $_[0]{handle} || $skillHandles{$_[0]{idn}};
 	}
 	sub getSP { 40 }
-	sub getIDN { $_[0]->getHandle eq 'MG_SAFETYWALL' ? 12 : 86 }
-	sub lookupIDNByHandle { return { MG_SAFETYWALL => 12, MG_COLDBOLT => 14, MG_FIREBOLT => 19,
-		MG_LIGHTNINGBOLT => 20, WZ_WATERBALL => 86, WZ_STORMGUST => 89 }->{$_[0]} }
+	sub getIDN { return $_[0]{idn} || $skillIDs{$_[0]->getHandle} }
+	sub lookupIDNByHandle { return $skillIDs{$_[0]} }
 	$INC{'Skill.pm'} = __FILE__;
 
 	package Log;

@@ -8,6 +8,13 @@ use SafetyWallTest::OpenKore qw(startEncounter hook messages);
 use SafetyWall::Kore;
 use SafetyWall::Plugin;
 
+for my $skill ([MG_SAFETYWALL => 12], [MG_COLDBOLT => 14], [MG_FIREBOLT => 19],
+	[MG_LIGHTNINGBOLT => 20], [WZ_WATERBALL => 86], [WZ_STORMGUST => 89], [WZ_QUAGMIRE => 92]) {
+	my ($handle, $id) = @$skill;
+	is(Skill->new(auto => $handle)->getIDN, $id, "$handle has its OpenKore skill ID");
+	is(Skill->new(idn => $id)->getHandle, $handle, "$id resolves to its OpenKore skill handle");
+}
+
 startEncounter(char => { gems => 0, wallLevel => 7 });
 my $kore = SafetyWall::Kore->new;
 is($kore->wallLevel(10), 7, 'the cast level is capped at the learned level');
