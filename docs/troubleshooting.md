@@ -76,8 +76,8 @@ the chosen pattern. A stationary `hold` stays on its chosen cell. See
 With `around`, enable `preferWater 1` in that monster's block to favor
 more surrounding water. Use `footing water` to require a water cell for
 the caster. Confirm that OpenKore's map data matches the cells recognized
-by your server. Restart OpenKore to clear remembered water failures.
-A settings reload keeps those observations.
+by your server. A generic skill failure can have other causes. Repeated
+failures only affect water preference temporarily; see [Water Ball](mechanics.md#water-ball).
 
 See [Mechanics](mechanics.md) for how the footprint and action lock affect
 Water Ball.

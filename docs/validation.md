@@ -10,6 +10,44 @@ For the test command and reproduction details, see [Contributing](../CONTRIBUTIN
 
 ## Server and integration checks
 
+The working tree based on plugin `7087a18` was checked against OpenKore
+`efbab6e523`, rAthena lab `c8a929d5e0`, and 32-bit Perl 5.12 in hidden
+XKore 0 sessions:
+
+- After the review fixes, a passive egg's engagement was simulated while the
+  real OpenKore AI and server handled combat. With a deliberately long guarded
+  lock, the target remained selected beyond the six-second no-method timeout,
+  including after the test artificially expired that timeout. After reducing
+  the configured lock and reloading, Cold Bolt dealt 312 damage.
+- A test hook switched AI off after the server announced a Safety Wall cast.
+  Seven seconds after confirmation, the plugin reported age 7.08 s, level 10,
+  and a 0.25 s placement. After resuming, a real Cold Bolt cast plus post-delay
+  lasted 0.86 s in the log; the plugin measured 0.89 s.
+- A separate `runFromTarget` run confirmed movement from (139, 93) to
+  (136, 93), followed by a new wall at the destination. The server confirmed
+  it 0.25 s after the request; damage was not measured in that run.
+- With an actual Mandragora attacking and `manualAI 2` on Cold Bolt, manual
+  AI dealt 359 damage without a plugin wall request. After switching to
+  automatic AI, the plugin requested a wall and the server confirmed it
+  0.27 s later.
+- A GM used Wide Stun in an isolated PvP instance. A monster appeared while
+  the server-reported stun was active; no wall was requested during the
+  4.23-second status. The first request came 0.30 s after it ended and was
+  interrupted; the next request was made 3.13 s later and confirmed after
+  0.26 s. In a separate run, an existing wall was one cell away: no step was
+  requested during stun, and the character reached it after the status ended.
+- With `runFromTarget` enabled, OpenKore's real retreat route was not vetoed.
+  It moved two cells away from the initial confirmed wall; the plugin
+  requested protection at the new cell 0.31 s after the movement packet. The
+  server confirmed that wall 0.25 s later. Damage was not measured in this
+  retreat run.
+- An interrupted-step fixture injected three attack observations, withheld
+  attack selection until the first movement acknowledgement, and prevented
+  the resulting artificial target timeout. The server confirmed the new
+  wall 0.26 s after the successful request. Heal interrupted the step;
+  retry took 0.61 s, protected arrival 1.05 s, and the attack request came
+  0.09 s after arrival. The server then reported 326 Cold Bolt damage.
+
 - The lab loaded and reloaded its control-folder profile; installation checks
   covered its standard and Cisterna profiles and rejected incompatible plugin
   checkouts. A character without Safety Wall continued attacking when the

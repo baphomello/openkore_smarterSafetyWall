@@ -31,22 +31,39 @@ subtest "other players' ground units prevent overlapping wall placement" => sub 
 	done_testing;
 };
 
-subtest 'a reported Water Ball failure recovers while the first wall is usable' => sub {
+subtest 'repeated Water Ball failures can recover while the first wall is usable' => sub {
 	my $now = 100;
 	no warnings 'redefine';
-	local *SafetyWall::Plugin::time = sub { $now };
+	local *SafetyWall::Plugin::time = local *SafetyWall::Kore::SkillEvents::time = sub { $now };
 	local *SafetyWallTest::Field::isWater = sub { $_[1] >= 3 && $_[1] <= 8 && $_[2] >= 7 && $_[2] <= 11 };
 	beginEncounter({ monster_0_preferWater => 1 });
 	groundUnit('current', 126, 'char', 5, 9);
 	hook('AI_start');
 	is(AI::action(), '', 'the fresh wall is kept before the failure');
-	hook('packet_skillfail', { skillID => 86, cause => 0 });
+	hook('packet_skillfail', { skillID => 86, cause => 0 }) for 1 .. 3;
 	$now += 1;
 	hook('AI_start');
 	is(AI::action(), 'skill_use', 'the plugin prepares a replacement before moving');
 	my $cell = AI::args() || { x => 5, y => 9 };
 	ok(cellDistance($cell, { x => 5, y => 9 }) > 0 && $Globals::field->isWater(@$cell{qw(x y)}),
 		'the replacement uses a different water cell');
+	done_testing;
+};
+
+subtest 'a successful Water Ball clears earlier ambiguous failures' => sub {
+	my $now = 100;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = local *SafetyWall::Kore::SkillEvents::time = sub { $now };
+	local *SafetyWallTest::Field::isWater = sub { 1 };
+	beginEncounter({ monster_0_preferWater => 1 });
+	groundUnit('current', 126, 'char', 5, 9);
+	hook('AI_start');
+	hook('packet_skillfail', { skillID => 86, cause => 0 }) for 1 .. 2;
+	hook('packet_skilluse', { sourceID => 'char', targetID => 'boss', skillID => 86 });
+	hook('packet_skillfail', { skillID => 86, cause => 0 });
+	$now += .2;
+	hook('AI_start');
+	is(AI::action(), '', 'the previous failures do not trigger a replacement after a successful cast');
 	done_testing;
 };
 

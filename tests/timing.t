@@ -11,7 +11,7 @@ is($timing->attackRate(5), 0, 'no recent attacks');
 $timing->recordAttack(0);
 $timing->recordAttack(4);
 is($timing->attackRate(5), 0.4, 'the five-second window includes its edge');
-is($timing->attackRate(6), 0.2, 'an old attack drops out of the rate');
+is($timing->attackRate(6), 0.5, 'the rate uses the time since the earliest retained attack');
 
 my $sources = SafetyWall::Timing->new;
 $sources->recordAttack(0, 1048);
@@ -57,9 +57,9 @@ $placement->recordWallConfirmation(.2);
 $placement->recordWallConfirmation(.6);
 $placement->recordWallConfirmation(-1);
 $placement->recordWallConfirmation(11);
-is($placement->wallConfirmationSeconds, .6, 'the slowest recent valid confirmation is used');
+is($placement->wallConfirmationSeconds, 11, 'a confirmed slow placement is retained');
 $placement->resetEncounter;
-is($placement->wallConfirmationSeconds, .6, 'completed confirmations survive a map change');
+is($placement->wallConfirmationSeconds, 11, 'completed confirmations survive a map change');
 $placement->recordWallConfirmation(.3) for 1 .. 8;
 is($placement->wallConfirmationSeconds, .3, 'only the last eight wall confirmations remain');
 

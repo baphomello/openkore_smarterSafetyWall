@@ -72,9 +72,23 @@ subtest 'defense runs before the automatic attack phase when a lock clears' => s
 	hook('AI_start', {state => 2});
 	is(AI::action(), '', 'automatic AI waits for the server lock');
 	$now += .06;
+	hook('packet_skilluse', { sourceID => 'char', targetID => 'boss', skillID => 89 });
 	hook('AI_start', {state => 2});
 	is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL',
 		'the wall is queued on the first unlocked cycle');
+	done_testing;
+};
+
+subtest 'a missing cast result only delays defense briefly' => sub {
+	my $now = 100;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = local *SafetyWall::Kore::time = local *SafetyWall::Kore::SkillEvents::time = sub { $now };
+	loadPlugin();
+	hook('packet/skill_cast', {sourceID => 'char', targetID => 'boss', skillID => 89, wait => 50});
+	hook('AI_start');
+	$now = 100.56;
+	hook('AI_start');
+	is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL', 'defense resumes after the bounded result wait');
 	done_testing;
 };
 
@@ -145,25 +159,6 @@ subtest 'manual client movement and explicit coverage queries coexist' => sub {
 	done_testing;
 };
 
-subtest 'a guarded Water Ball waits for the wet replacement' => sub {
-	my $now = 100;
-	no warnings 'redefine';
-	local *SafetyWall::Plugin::time = sub { $now };
-	local *SafetyWallTest::Field::isWater = sub { 1 };
-	loadPlugin(settings => { monster_0_pattern => 'around', monster_0_preferWater => 1 });
-	$Globals::spells{wall} = { ID => 'wall', sourceID => 'char', type => 0x7e,
-		pos => { x => 5, y => 9 }, lvl => 10 };
-	hook('AI_start');
-	ok(attackAllowed(), 'the cast fits on the initial wall');
-	hook('packet_skillfail', { skillID => 86, cause => 0 });
-	ok(!attackAllowed(), 'the same cast is held after the server rejects the cell');
-	ok(hook('checkSelfCondition', {prefix => 'useSelf_skill_0', return => 1}), 'Heal still belongs to OpenKore');
-	$now += .2;
-	hook('AI_start');
-	is((AI::args() || {})->{skillHandle}, 'MG_SAFETYWALL', 'a wet replacement is queued');
-	done_testing;
-};
-
 subtest 'persistent coverage denials warn without changing combat rules' => sub {
 	my $now = 95.25;
 	no warnings 'redefine';
@@ -191,10 +186,13 @@ subtest 'persistent coverage denials warn without changing combat rules' => sub 
 	ok($denied, 'a fresh wall does not cover Water Ball at this attack rate');
 	my @notices = $notices->();
 	is(scalar @notices, 2, 'one notice per five seconds of repeated denials');
-	like($notices[0], qr/WZ_WATERBALL.*4\.00 s.*2\.00 attacks\/s/, 'notice names the skill and gives the estimated lock and rate');
+	like($notices[0], qr/WZ_WATERBALL.*4\.00 s.*2\.11 attacks\/s/, 'notice names the skill and gives the estimated lock and rate');
 	$now += 6;
 	ok(attackAllowed(), 'the existing wall covers the cast when the attack rate falls');
-	hook('packet_attack', $miss) for 1 .. 10;
+	for (1 .. 10) {
+		$now += .5;
+		hook('packet_attack', $miss);
+	}
 	ok(!attackAllowed(), 'the guard still applies when pressure returns');
 	is(scalar $notices->(), 2, 'a new wait starts quietly after coverage recovers');
 	done_testing;

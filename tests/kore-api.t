@@ -18,6 +18,13 @@ ok($kore->canCast(7), 'Into the Abyss exempts the gemstone requirement');
 $Globals::char->{statuses}{EFST_HEALTHSTATE_SILENCE} = 1;
 ok(!$kore->canCast(7, 1), 'a known silence persists in the guard feasibility check');
 delete $Globals::char->{statuses}{EFST_HEALTHSTATE_SILENCE};
+for my $status (qw(BODYSTATE_STUN EFST_BODYSTATE_STUN BODYSTATE_FREEZING
+	EFST_BODYSTATE_FREEZING BODYSTATE_SLEEP EFST_BODYSTATE_SLEEP
+	BODYSTATE_STONECURSE EFST_BODYSTATE_STONECURSE)) {
+	$Globals::char->{statuses}{$status} = 1;
+	ok(!$kore->canCast(7, 1, 1), "$status prevents a Safety Wall request");
+	delete $Globals::char->{statuses}{$status};
+}
 $Globals::char->{statuses}{EFST_POSTDELAY} = 1;
 ok(!$kore->canCast(7), 'the global delay prevents sending a cast');
 ok($kore->canCast(7, 1), 'a feasible action can wait for the global delay');

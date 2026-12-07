@@ -2,12 +2,14 @@ package SafetyWall::Encounter;
 
 use strict;
 use warnings;
+use SafetyWall::Encounter::Events;
 use SafetyWall::Encounter::State;
 
 use SafetyWall::Approach;
 use SafetyWall::Cycle;
 use SafetyWall::HoldState;
 use SafetyWall::Ledger;
+use SafetyWall::Retreat;
 use SafetyWall::Timing;
 use SafetyWall::Transition;
 
@@ -20,7 +22,8 @@ sub new {
 		settings   => $settings,
 		hold       => SafetyWall::HoldState->new,
 		ledger     => SafetyWall::Ledger->new,
-		timing     => SafetyWall::Timing->new,
+		retreat    => SafetyWall::Retreat->new,
+		timing     => SafetyWall::Timing->new($settings->{skillLocks}),
 		transition => SafetyWall::Transition->new,
 		approach   => SafetyWall::Approach->new($kore),
 	}, $class;
@@ -29,6 +32,7 @@ sub new {
 sub useSettings {
 	my ($self, $settings) = @_;
 	$self->{settings} = $settings;
+	$self->{timing}->useMinimums($settings->{skillLocks});
 	$self->{hold} = SafetyWall::HoldState->new;
 	$self->{approach}->reset;
 	$self->endCycle;
@@ -38,6 +42,9 @@ sub useSettings {
 sub beginCycle { $_[0]{cycle} = SafetyWall::Cycle->new; return }
 sub endCycle { delete $_[0]{cycle}; return }
 sub approach { return $_[0]{approach} }
+
+sub noteRetreat { return SafetyWall::Encounter::Events::noteRetreat(@_) }
+sub retreatStarted { return SafetyWall::Encounter::Events::retreatStarted(@_) }
 
 sub _invalidatePlans { $_[0]->beginCycle if $_[0]{cycle}; return }
 
@@ -54,10 +61,12 @@ sub mapChanged {
 	delete $self->{lastProtected};
 	$self->{hold} = SafetyWall::HoldState->new;
 	$self->{ledger} = SafetyWall::Ledger->new;
+	$self->{retreat}->reset;
 	$self->{timing}->resetEncounter;
 	$self->{kore}->castLock->reset;
 	$self->{kore}->resetVolley;
 	$self->{kore}->ground->clearRejected;
+	$self->{kore}->water->clear;
 	$self->{transition} = SafetyWall::Transition->new;
 	$self->{approach}->reset;
 	return;
@@ -68,39 +77,28 @@ sub sync {
 	my $kore = $self->{kore};
 	$self->_invalidatePlans;
 	$self->{ledger}->sync($kore->ground->ownWalls, $now, %options,
+		occupied => $kore->walking ? undef : $kore->me,
 		missingLevel => sub { $self->{transition}->requestedWallLevel($_[0], $now) });
 	return;
 }
 
-sub sampleLock {
-	my ($self, $skill, $now) = @_;
-	$self->{timing}->sampleLock($skill, $now);
+sub observeWalls {
+	my ($self, $now) = @_;
+	$self->sync($now);
+	my $confirmation = $self->{transition}->confirmWall($self->{ledger}->walls($now), $now);
+	$self->{timing}->recordWallConfirmation($confirmation) if defined $confirmation;
 	return;
 }
 
-sub lockSeconds {
-	my ($self, $skill) = @_;
-	return $self->{timing}->lockSeconds($skill);
-}
+sub sampleLock { $_[0]{timing}->sampleLock(@_[1 .. $#_]); return }
 
-sub discardLock {
-	my ($self, $skill) = @_;
-	$self->{timing}->discardLock($skill);
-	return;
-}
+sub lockSeconds { return $_[0]{timing}->lockSeconds($_[1]) }
 
-sub recordAttack {
-	my ($self, $now, $sourceID, $damage, $isSkill, $luckyDodge) = @_;
-	$self->_invalidatePlans;
-	my $nameID = $self->{kore}->monsterNameID($sourceID);
-	$self->{timing}->recordAttack($now, $nameID);
-	$self->{ledger}->attacked($self->{kore}->me, $damage, $isSkill, $nameID) unless $luckyDodge;
-	if ($damage && $damage > 0) {
-		my $seen = \$self->{damageSeen}{ $nameID || 0 }{ $isSkill ? 'skill' : 'melee' };
-		$$seen = $damage if !$$seen || $damage > $$seen;
-	}
-	return;
-}
+sub discardLock { $_[0]{timing}->discardLock($_[1]); return }
+
+sub confirmLock { $_[0]{timing}->confirmLock(@_[1 .. $#_]); return }
+
+sub recordAttack { return SafetyWall::Encounter::Events::recordAttack(@_) }
 
 sub engagedNearby {
 	my ($self, $state) = @_;
@@ -138,6 +136,8 @@ sub canProtect {
 	return $self->nextAction($state, $now, 1) ? 1 : 0;
 }
 
+sub canImproveCoverage { return SafetyWall::Encounter::Events::canImproveCoverage(@_) }
+
 sub shouldReportUnavailable {
 	my ($self, $state, $now) = @_;
 	return 0 if $now < ($self->{nextUnavailableNotice} || 0);
@@ -160,25 +160,16 @@ sub actionRequested {
 	return;
 }
 
-sub moveStarted {
-	my ($self, $destination, $now) = @_;
-	$self->{transition}->moveStarted($destination, $now);
-	return;
-}
+sub wallCastStarted { $_[0]{transition}->wallCastStarted(@_[1, 2]); return }
 
-sub moveInterrupted {
-	my ($self, $position, $now) = @_;
-	$self->_invalidatePlans if $self->{transition}->moveInterrupted($position, $now);
-	return;
-}
+sub wallPrevented { return SafetyWall::Encounter::Events::wallPrevented(@_) }
+sub stepPrevented { return SafetyWall::Encounter::Events::stepPrevented(@_) }
 
-sub wallRejected {
-	my ($self, $now, $locationFailure) = @_;
-	$self->_invalidatePlans;
-	my $action = $self->{transition}->rejectWall($now);
-	$self->{kore}->ground->reject($action, $now) if $action && $locationFailure;
-	return;
-}
+sub moveStarted { $_[0]{transition}->moveStarted(@_[1, 2]); return }
+
+sub moveInterrupted { return SafetyWall::Encounter::Events::moveInterrupted(@_) }
+
+sub wallRejected { return SafetyWall::Encounter::Events::wallRejected(@_) }
 
 sub candidateStrip { return $_[0]->_calculate('holdStrip', $_[1]) }
 

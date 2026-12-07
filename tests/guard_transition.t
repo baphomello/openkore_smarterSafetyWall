@@ -9,6 +9,25 @@ use SafetyWallTest::OpenKore qw(startEncounter hook);
 use SafetyWall::Plugin;
 use SafetyWallTest::Guard qw(wallFight);
 
+subtest 'a burst at the start of combat is reflected in coverage' => sub {
+	my $now = 100;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = sub { $now };
+	startEncounter(settings => { pattern => 'around', monster_0_hits => 16 });
+	my $plugin = SafetyWall::Plugin->new(name => 'smarterSafetyWall', settingsFile => 'fixture');
+	$plugin->load;
+	$Globals::spells{wall} = { ID => 'wall', sourceID => 'char', type => 0x7e,
+		pos => { x => 5, y => 9 }, lvl => 10 };
+	hook('AI_start');
+	for my $time (100, 100.25, 100.5, 100.75) {
+		$now = $time;
+		hook('packet_attack', { sourceID => 'boss', targetID => 'char', dmg => 0 });
+	}
+	ok(!hook('checkSelfCondition', { prefix => 'attackSkillSlot_0', return => 1 }),
+		'the observed burst prevents a long cast that the remaining wall cannot cover');
+	done_testing;
+};
+
 subtest 'a blocked attack can use a confirmed replacement sooner' => sub {
 	my $now = 100;
 	no warnings 'redefine';

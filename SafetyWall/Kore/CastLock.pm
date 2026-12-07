@@ -7,6 +7,7 @@ use Globals qw($accountID $char);
 use Skill;
 
 use constant MIN_ATTACK_MOTION => 100;
+use constant CAST_RESULT_GRACE => 0.5;
 
 sub new { return bless {}, $_[0] }
 
@@ -16,21 +17,23 @@ sub started {
 	my $id = $packet->{skillID} or return;
 	my $skill = Skill->new(idn => $id);
 	my $motion = $char && $char->{attack_delay};
+	my $wait = ($packet->{wait} || 0) / 1000;
 	$self->{cast} = {
 		id => $id, skill => $skill->getHandle, target => _target($packet),
-		castUntil => $now + ($packet->{wait} || 0) / 1000,
+		startedAt => $now,
+		castUntil => $now + $wait + ($wait ? CAST_RESULT_GRACE : 0),
 		motionUntil => $motion ? $now + ($motion + MIN_ATTACK_MOTION) / 1000 : $now,
 	};
-	return;
+	return 1;
 }
 
 sub finished {
-	my ($self, $packet) = @_;
+	my ($self, $packet, $now) = @_;
 	return unless ($packet->{sourceID} || '') eq $accountID;
 	my $cast = $self->{cast} or return;
 	return unless $packet->{skillID} && $packet->{skillID} == $cast->{id} && $cast->{target} eq _target($packet);
 	return unless defined delete $cast->{castUntil};
-	return $cast->{id};
+	return { skill => $cast->{skill}, seconds => $now - $cast->{startedAt} };
 }
 
 sub failed {

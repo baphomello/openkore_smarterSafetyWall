@@ -52,6 +52,12 @@ sub spentReason {
 	return '';
 }
 
+sub readyToEnter {
+	my ($self, $wall, $state) = @_;
+	return !$self->spentReason($wall, $state) if $wall->{attacks} || $wall->{inherited} || $wall->{visited};
+	return !$self->spentReason($wall, { %$state, attackRate => 0 });
+}
+
 sub holds {
 	my ($self, $wall, $state, $seconds) = @_;
 	$seconds ||= 0;
@@ -70,7 +76,7 @@ sub lastsThrough {
 		my $pool = 300 * $wall->{level} + $state->{poolBase};
 		my $drained = ($wall->{attacks} - ($wall->{skillAttacks} || 0)) * $melee + ($wall->{skillAttacks} || 0) * $skill;
 		my $largest = $skill > $melee ? $skill : $melee;
-		my $coming = $attacks ? ($attacks - 1) * $melee + $largest : 0;
+		my $coming = $attacks * $largest;
 		return 0 if $pool - $drained - $coming <= 0;
 	}
 	return 5 * $wall->{level} - $wall->{age} - $seconds > 1 ? 1 : 0;

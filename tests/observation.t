@@ -23,6 +23,49 @@ sub loadPlugin {
 	do "$Plugins::current_plugin_folder/smarterSafetyWall.pl" or die $@ || $!;
 }
 
+subtest 'an announced slow wall remains pending until its cast finishes' => sub {
+	my $now = 100;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = local *SafetyWall::Kore::time =
+		local *SafetyWall::Kore::SkillEvents::time = sub { $now };
+	startEncounter();
+	my $plugin = SafetyWall::Plugin->new(name => 'smarterSafetyWall', settingsFile => 'fixture');
+	$plugin->load;
+	hook('AI_start');
+	my %cell = map { $_ => AI::args()->{$_} } qw(x y);
+	hook('packet/skill_cast', { sourceID => 'char', targetID => "\0" x 4, skillID => 12,
+		%cell, wait => 12000 });
+	$now = 107;
+	hook('AI_start');
+	is($plugin->{encounter}->pendingAction($plugin->{encounter}->state($now), $now), 'wall',
+		'the wall remains pending after the original estimated deadline');
+	$now = 112;
+	observeWall('slow', @cell{qw(x y)});
+	hook('packet_skilluse', { sourceID => 'char', targetID => '', skillID => 12 });
+	hook('AI_start');
+	is($plugin->{encounter}->state($now)->{walls}[0]{level}, 10,
+		'the confirmed wall retains its requested level when the packet omits it');
+	done_testing;
+};
+
+subtest 'another actor cannot extend the requested wall deadline' => sub {
+	my $now = 100;
+	no warnings 'redefine';
+	local *SafetyWall::Plugin::time = local *SafetyWall::Kore::time =
+		local *SafetyWall::Kore::SkillEvents::time = sub { $now };
+	startEncounter();
+	my $plugin = SafetyWall::Plugin->new(name => 'smarterSafetyWall', settingsFile => 'fixture');
+	$plugin->load;
+	hook('AI_start');
+	my %cell = map { $_ => AI::args()->{$_} } qw(x y);
+	hook('packet/skill_cast', { sourceID => 'other', targetID => "\0" x 4, skillID => 12,
+		%cell, wait => 12000 });
+	$now = 106.1;
+	ok(!$plugin->{encounter}->pendingAction($plugin->{encounter}->state($now), $now),
+		'the original request expires without a matching server announcement');
+	done_testing;
+};
+
 subtest 'a confirmed wall can inherit the level of its own request' => sub {
 	startEncounter(settings => { level => 7 });
 	my $encounter = SafetyWall::Encounter->new(SafetyWall::Kore->new, SafetyWall::Settings->load('fixture'));

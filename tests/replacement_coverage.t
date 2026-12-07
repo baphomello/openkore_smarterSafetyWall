@@ -24,10 +24,10 @@ for my $pattern (qw(around hold)) {
 			'an attack approach can get a wall when the cast fits');
 		is($planner->protectApproach($long, $cell), undef,
 			'an attack approach waits when protection cannot cover the cast and step');
-		is_action($planner->decide({ %$short, dryHere => 1 }), 'wall', $cell,
-			'a dry cell can get a wet replacement when the cast fits');
-		is($planner->decide({ %$long, dryHere => 1 }), undef,
-			'a dry cell waits if the replacement cannot be prepared safely');
+		is_action($planner->decide({ %$short, waterConcern => 1 }), 'wall', $cell,
+			'a cell with repeated failures can get a wet replacement when the cast fits');
+		is($planner->decide({ %$long, waterConcern => 1 }), undef,
+			'the replacement waits if it cannot be prepared safely');
 		done_testing;
 	};
 }

@@ -22,7 +22,7 @@ sub build {
 	my @threats = grep { !$ids{ $_->{id} }++ } ($threat, @$engaged);
 	my %types = map { ($_->{nameID} || 0) => 1 } ($threat, @$engaged);
 	$types{$_} = 1 for $self->{timing}->recentAttackTypes($now);
-	my $water = ($self->{settings}{waterOnly} || $profile->{planner}->prefersWater) ? $kore->water : undef;
+	my $water = ($self->{settings}{waterOnly} || $profile->{planner}->prefersWater) ? $kore->water->preference($now) : undef;
 	my $walking = $kore->walking;
 	my $ground = $kore->ground->inspect($me, $now);
 	my $landProtected = $ground->{landProtected};
@@ -49,6 +49,7 @@ sub build {
 		holdStrip  => scalar $self->{hold}->cellsFor($map, $threat->{id}, $now),
 		me         => $me,
 		walking    => $walking,
+		retreat    => $self->{retreat}->active($map, $me, $now),
 		ownWall    => $ground->{ownWall} && !$landProtected->(@$me{qw(x y)}),
 		foreignWall => !$walking && $ground->{foreignWall},
 		threat     => $threat,
@@ -60,9 +61,9 @@ sub build {
 		landProtected => $landProtected,
 		walkable   => $kore->walkable,
 		canStep    => sub { $kore->canStep($_[1] || $me, $_[0]) },
-		footing    => $self->{settings}{waterOnly} ? $water : undef,
+		footing    => $self->{settings}{waterOnly} ? $kore->water->footing : undef,
 		water      => $water,
-		dryHere    => $water && $kore->knownDry($me),
+		waterConcern => $water && $kore->water->concerned($me, $now),
 		hits       => $profile->{hits},
 		attackRate => $self->{timing}->attackRate($now),
 		castSeconds => $self->lockSeconds('MG_SAFETYWALL'),
@@ -80,6 +81,7 @@ sub build {
 
 sub rememberProtection {
 	my ($self, $state, $now) = @_;
+	$self->{retreat}->reset if $state->{retreat} && $state->{ownWall};
 	return unless $state->{ownWall} && $state->{engaged} && !$state->{recentDisplacement};
 	$self->{lastProtected} = { map => $state->{map}, id => $state->{threat}{id}, time => $now, %{ $state->{me} } };
 	return;

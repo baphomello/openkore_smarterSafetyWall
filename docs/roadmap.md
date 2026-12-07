@@ -4,8 +4,8 @@
 
 ## Next
 
-- Investigate whether OpenKore should distinguish a temporarily vetoed
-  attack slot from a missing attack method before dropping a target.
+- Explore an OpenKore API for temporarily deferred attack slots, replacing
+  the plugin's compatibility handling of the no-method timeout.
 - Explore an OpenKore hook after target eligibility checks so early wall
   rotation can rely on attack selection without mirroring those checks.
 - Compare wall request, confirmation, arrival, and subsequent skill times

@@ -34,6 +34,12 @@ sub denied {
 	return;
 }
 
+sub deferAttack {
+	my ($self, $attack, $prefix, $skill) = @_;
+	$self->{kore}->deferNoMethodTimeout($prefix, $skill) if $attack;
+	return;
+}
+
 sub attackSent {
 	my ($self) = @_;
 	$self->available(0);

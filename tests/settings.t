@@ -27,6 +27,12 @@ for my $case (
 	[{ gemstone => 'always' }, qr/gemstone must be 'auto' or 'none'/],
 	[{ recovery => 'fast' }, qr/recovery must be return, cast, or auto/],
 	[{ guard => 'WZ_WATERBAL' }, qr/unknown guard skill 'WZ_WATERBAL'/],
+	[{ bypassSkills => 'WZ_WATERBAL' }, qr/unknown bypassSkills skill 'WZ_WATERBAL'/],
+	[{ skillLock_0 => 'WZ_WATERBAL', skillLock_0_seconds => 2 }, qr/unknown skillLock skill/],
+	[{ skillLock_0 => 'WZ_WATERBALL', skillLock_0_seconds => 0 }, qr/seconds must be a positive number/],
+	[{ skillLock_0 => 'WZ_WATERBALL' }, qr/seconds must be a positive number/],
+	[{ skillLock_0 => 'WZ_WATERBALL', skillLock_0_seconds => 1,
+		skillLock_1 => 'WZ_WATERBALL', skillLock_1_seconds => 2 }, qr/appears more than once/],
 	[{ monster_0_hitz => '99' }, qr/monster 3975: unknown setting 'hitz'/],
 	[{ monster_0_hits => 0 }, qr/monster 3975: hits must be a positive integer/],
 	[{ monster_0_damage => 'heavy' }, qr/monster 3975: damage must be a non-negative integer/],
@@ -47,6 +53,7 @@ my $valid = loadSettings({ guard => 'WZ_WATERBALL, WZ_STORMGUST', footing => 'wa
 	secondsBeforeExpiry => '1.5', monster_0_hits => 100 });
 is($valid->{monsters}{3975}{hits}, 100, 'the existing profile values load');
 ok($valid->{guard}{WZ_STORMGUST} && $valid->{waterOnly}, 'valid guard handles and water footing load');
+is_deeply($valid->{bypassSkills}, { 14 => 1, 19 => 1, 20 => 1 }, 'the default bypass skills resolve to OpenKore IDs');
 
 my $boundaries = loadSettings({ secondsBeforeExpiry => 0, spareHits => 0, level => 1,
 	wallHug => 0, gemstone => 'auto', monster_0_hits => 1, monster_0_damage => 0, monster_0_skillDamage => 0 });
@@ -87,6 +94,8 @@ subtest 'control settings have priority with a legacy migration path' => sub {
 my $noGuard = loadSettings({guard => 'none', gemstone => 'none'});
 is_deeply($noGuard->{guard}, {}, 'none disables the optional skill guard');
 ok($noGuard->{withoutGemstone}, 'a server profile can opt out of the local gemstone requirement');
+my $noBypass = loadSettings({ bypassSkills => 'none' });
+is_deeply($noBypass->{bypassSkills}, {}, 'the server profile can conservatively classify every incoming skill');
 
 my $trailing = loadSettings({guard => 'WZ_WATERBALL, WZ_STORMGUST,  '});
 is_deeply($trailing->{guard}, {WZ_WATERBALL => 1, WZ_STORMGUST => 1}, 'one trailing comma is accepted');

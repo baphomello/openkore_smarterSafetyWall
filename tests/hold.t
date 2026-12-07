@@ -21,9 +21,13 @@ ok($holdCovers->(3.9, walls => [wall(1, 4, attacks => 4)]), 'and with 4 attacks 
 ok(!$holdCovers->(3.9, walls => [wall(1, 4, attacks => 5)]), 'but not with 5: an attack would land mid-cast');
 ok($holdCovers->(1, walls => [wall(1, 4, attacks => 5)]), 'a short cast still fits');
 my %pool = (poolBase => 9860, meleeDamage => 750, skillDamage => 5000);
-ok($holdCovers->(3.9, %pool), 'the damage pool takes those attacks and a Magnum Break');
+ok(!$holdCovers->(1, attackRate => 1, hits => 100,
+	poolBase => 7000, meleeDamage => 1000, skillDamage => 6000),
+	'two consecutive skill hits can exhaust a 10000-point wall during the cast and recovery');
+ok(!$holdCovers->(3.9, %pool), 'a long cast cannot assume just one damaging skill');
 ok(!$holdCovers->(3.9, %pool, walls => [wall(1, 4, attacks => 1, skillAttacks => 1)]), 'not after one Magnum Break already drained it');
-ok($holdCovers->(1, %pool, walls => [wall(1, 4, attacks => 1, skillAttacks => 1)]), 'which still leaves room for a short cast');
+ok(!$holdCovers->(1, %pool, walls => [wall(1, 4, attacks => 1, skillAttacks => 1)]), 'the next two skill hits could exhaust it');
+ok($holdCovers->(.5, %pool), 'a fresh wall can still cover a short cast');
 ok(!$holdCovers->(0, attackRate => 1, hits => 100, poolBase => 3500, meleeDamage => 6500),
 	'one expected physical attack can exhaust the pool without a configured skill damage');
 ok(!$holdCovers->(1, attackRate => 1, hits => 100, poolBase => 3500, meleeDamage => 3300, skillDamage => 100),

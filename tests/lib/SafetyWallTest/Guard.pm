@@ -17,11 +17,21 @@ sub wallFight {
 		pos => { x => 5, y => 9 }, lvl => 10 };
 	$Globals::spells{replacement} = { ID => 'replacement', sourceID => 'char', type => 0x7e,
 		pos => { x => 5, y => 8 }, lvl => 10 };
+	my $now = SafetyWall::Plugin::time();
+	{
+		no warnings 'redefine';
+		local *SafetyWall::Plugin::time = sub { $now - 5 };
+		hook('AI_start');
+	}
+	for my $index (0 .. 8) {
+		no warnings 'redefine';
+		local *SafetyWall::Plugin::time = sub { $now - 5 + $index * 0.625 };
+		hook('packet_attack', { sourceID => 'boss', targetID => 'char', dmg => 0 });
+	}
 	hook('AI_start');
-	hook('packet_attack', { sourceID => 'boss', targetID => 'char', dmg => 0 }) for 1 .. 9;
 	@Globals::ai_seq = ('attack');
 	@Globals::ai_seq_args = ({ ID => 'boss', attackMethod => {} });
-	return $boss;
+	return wantarray ? ($boss, $plugin) : $boss;
 }
 
 1;

@@ -79,7 +79,10 @@ subtest 'an unknown recent attacker constrains a newly reached wall' => sub {
 	$Globals::char->{x} = 9;
 	hook('packet_attack', { sourceID => 'player', targetID => 'char', dmg => 0 });
 	$Globals::char->{x} = 5;
-	hook('packet_attack', { sourceID => 'boss', targetID => 'char', dmg => 0 }) for 1 .. 8;
+	for (1 .. 8) {
+		$now += .5;
+		hook('packet_attack', { sourceID => 'boss', targetID => 'char', dmg => 0 });
+	}
 	$now += .2;
 	hook('AI_start');
 	is(AI::action(), 'move', 'an unprofiled attacker uses the conservative wall-level budget');

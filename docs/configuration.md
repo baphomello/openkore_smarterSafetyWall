@@ -39,11 +39,35 @@ Keep one installed copy of the plugin.
 | `spareHits` | `2` | Extra attacks reserved beyond the expected attacks during the step. |
 | `level` | Learned level | Safety Wall level to request, capped at the character's learned level. |
 | `guard` | `WZ_WATERBALL` | Comma-separated skill handles that need enough protection for their cast or volley. Use `none` to disable the coverage check. |
+| `bypassSkills` | `MG_COLDBOLT, MG_FIREBOLT, MG_LIGHTNINGBOLT` | Incoming skills known to bypass Safety Wall. They do not count toward its attack or damage budget. A custom list replaces the default; use `none` for conservative handling of every skill. |
 | `gemstone` | `auto` | Checks for Blue Gemstones and recognizes Into the Abyss. Use `none` when equipment or server rules waive the reagent. |
 | `recovery` | `return` | When displaced, prefer a confirmed wall (`return`), cast underfoot (`cast`), or compare estimated times (`auto`). |
 
 The beta supports solo wall management. See [Mechanics](mechanics.md) for
 behavior on another caster's Safety Wall.
+
+Only list a skill in `bypassSkills` when your server's rules establish that
+its damage cannot consume Safety Wall. OpenKore does not provide the damage
+type of every incoming skill, and servers may customize skills. Unlisted
+skills remain conservative wall observations.
+
+## Known skill locks
+
+Use a `skillLock` block when you know a skill's minimum action-lock duration
+for your character and server. The value applies before the first observation;
+longer measured locks still take precedence. Without a block, an unmeasured
+skill uses four seconds.
+
+```text
+skillLock WZ_STORMGUST {
+    seconds 12
+}
+```
+
+Use the OpenKore skill handle and a positive duration in seconds. A block for
+`MG_SAFETYWALL` also informs wall confirmation and recovery decisions. The
+guard additionally respects a slot's OpenKore `minCastTime` when it is longer.
+Review these values when equipment, statuses, or server rules change.
 
 ## Monster profiles
 

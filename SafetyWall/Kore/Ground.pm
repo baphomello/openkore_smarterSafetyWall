@@ -10,7 +10,7 @@ use constant PNEUMA_UNIT => 133;
 use constant LAND_PROTECTOR_UNIT => 157;
 use constant REJECTION_SECONDS => 10;
 
-sub new { return bless { rejected => {}, dry => {} }, $_[0] }
+sub new { return bless { rejected => {} }, $_[0] }
 
 sub ownWalls {
 	return [map { { id => $_->{ID}, %{ $_->{pos} }, level => $_->{lvl} } }
@@ -70,20 +70,5 @@ sub reject {
 }
 
 sub clearRejected { %{ $_[0]{rejected} } = (); return }
-
-sub dryAt {
-	my ($self, $map, $x, $y) = @_;
-	return $self->{dry}{$map}{"$x,$y"};
-}
-
-sub markDry {
-	my ($self, $field, $cell) = @_;
-	my ($x, $y) = @$cell{qw(x y)};
-	return unless $field->isWater($x, $y);
-	my $dry = $self->{dry}{ $field->baseName };
-	return if $dry && $dry->{"$x,$y"};
-	$self->{dry}{ $field->baseName }{"$x,$y"} = 1;
-	return $cell;
-}
 
 1;

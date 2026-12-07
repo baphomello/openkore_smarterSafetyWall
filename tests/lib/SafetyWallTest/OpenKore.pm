@@ -91,7 +91,8 @@ our (%settings, %hooks, %pluginCallbacks, @messages, $controlFile);
 	}
 	sub getSP { 40 }
 	sub getIDN { $_[0]->getHandle eq 'MG_SAFETYWALL' ? 12 : 86 }
-	sub lookupIDNByHandle { return { MG_SAFETYWALL => 12, WZ_WATERBALL => 86, WZ_STORMGUST => 89 }->{$_[0]} }
+	sub lookupIDNByHandle { return { MG_SAFETYWALL => 12, MG_COLDBOLT => 14, MG_FIREBOLT => 19,
+		MG_LIGHTNINGBOLT => 20, WZ_WATERBALL => 86, WZ_STORMGUST => 89 }->{$_[0]} }
 	$INC{'Skill.pm'} = __FILE__;
 
 	package Log;

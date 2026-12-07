@@ -41,7 +41,7 @@ sub ready {
 		next unless $distance >= 1 && $distance <= $radius && cellDistance($wall, $threat) > 0;
 		next unless $self->reachable($state, $wall);
 		next if $filter && !$filter->($wall);
-		next if $self->{budget}->spentReason($wall, $state) || !$self->canStand($state, $wall);
+		next unless $self->{budget}->readyToEnter($wall, $state) && $self->canStand($state, $wall);
 		my $value = $score ? $score->($wall) : $distance;
 		next if defined $bestScore && $value >= $bestScore;
 		($nearest, $bestScore) = ($wall, $value);
@@ -55,7 +55,7 @@ sub spare {
 	my ($spare) = grep {
 		my $distance = cellDistance($_, $me);
 		$distance >= 1 && $distance <= STEP_RANGE && cellDistance($_, $threat) > 0
-			&& !$self->{budget}->spentReason($_, $state) && $self->reachable($state, $_)
+			&& $self->{budget}->readyToEnter($_, $state) && $self->reachable($state, $_)
 			&& $state->{walkable}->($_->{x}, $_->{y})
 			&& (!$state->{landProtected} || !$state->{landProtected}->(@{$_}{qw(x y)}))
 	} @{ $state->{walls} || [] };
@@ -101,9 +101,9 @@ sub betterWaterCell {
 	my $cell = bestCell($me, STEP_RANGE, sub {
 		return cellDistance($_[0], $threat) <= $self->{dist} && $self->free($state, $_[0])
 			&& $self->reachable($state, $_[0])
-			&& (!$state->{dryHere} || $water->(@{ $_[0] }{qw(x y)}));
+			&& (!$state->{waterConcern} || $water->(@{ $_[0] }{qw(x y)}));
 	}, sub { $self->_aroundScore($state, $_[0]) });
-	return $cell if $cell && ($state->{dryHere} || !$standing || _waterCount($cell, $water) > _waterCount($me, $water));
+	return $cell if $cell && ($state->{waterConcern} || !$standing || _waterCount($cell, $water) > _waterCount($me, $water));
 	return undef;
 }
 
@@ -139,6 +139,20 @@ sub free {
 	return !$self->_taken($state, $cell) && $self->canStand($state, $cell);
 }
 
+sub canPrepareFor {
+	my ($self, $state, $skill) = @_;
+	return 0 unless $self->currentWall($state);
+	my $radius = $self->{pattern} eq 'hold' ? 1 : STEP_RANGE;
+	my $eligible = sub {
+		my ($cell) = @_;
+		return 0 if cellDistance($cell, $state->{me}) > $radius;
+		return 0 if ($skill // '') eq 'WZ_WATERBALL' && $state->{water}
+			&& !$state->{water}->(@$cell{qw(x y)});
+		return 1;
+	};
+	return $self->nextCell($state, 1, $eligible, 1) ? 1 : 0;
+}
+
 sub _taken {
 	my ($self, $state, $cell) = @_;
 	return 1 if cellDistance($cell, $state->{threat}) == 0;
@@ -147,7 +161,7 @@ sub _taken {
 }
 
 sub nextCell {
-	my ($self, $state, $strict, $filter) = @_;
+	my ($self, $state, $strict, $filter, $first) = @_;
 	my ($me, $threat, $walkable, $footing) = @$state{qw(me threat walkable footing)};
 	my @rules = (sub { $self->canStand($state, $_[0]) });
 	push @rules, sub { $walkable->($_[0]{x}, $_[0]{y}) && (!$footing || $footing->($_[0]{x}, $_[0]{y})) },
@@ -157,9 +171,10 @@ sub nextCell {
 			return cellDistance($_[0], $me) > 0 && !$self->_taken($state, $_[0])
 				&& (!$filter || $filter->($_[0])) && $rule->($_[0]) && $self->reachable($state, $_[0]);
 		};
-		my $cell = $self->{pattern} eq 'kite'
-			? bestCell($me, 1, $free, sub { cellDistance($_[0], $threat) })
-			: bestCell($me, STEP_RANGE, $free, sub { $self->_aroundScore($state, $_[0]) });
+		my $kite = $self->{pattern} eq 'kite';
+		my $score = $first ? undef : $kite ? sub { cellDistance($_[0], $threat) }
+			: sub { $self->_aroundScore($state, $_[0]) };
+		my $cell = bestCell($me, $kite ? 1 : STEP_RANGE, $free, $score);
 		return $cell if $cell;
 	}
 	return undef;

@@ -25,6 +25,12 @@ is_action($around->(%open, walls => [wall(5, 5, attacks => 8), wall(4, 5), wall(
 	'move', { x => 4, y => 5 }, 'equidistant replacements preserve their input order');
 is_action($around->(%open, walls => [wall(5, 5, attacks => 8), wall(4, 5, attacks => 8), wall(7, 5)]),
 	'move', { x => 7, y => 5 }, 'a nearer spent wall does not hide an eligible replacement');
+is_action($around->(%open, attackRate => 8, hits => 11,
+	walls => [wall(5, 5, attacks => 8), wall(4, 5)]),
+	'move', { x => 4, y => 5 }, 'an untouched replacement is usable during an incoming burst');
+is_action($around->(%open, attackRate => 8, hits => 11,
+	walls => [wall(5, 5, attacks => 8), wall(4, 5, inherited => 1), wall(7, 5)]),
+	'move', { x => 7, y => 5 }, 'an inherited wall keeps conservative treatment when its previous hits are unknown');
 
 # Patterns
 is($around->(hits => 60, walls => [wall(3, 1, age => 24.9, attacks => 29)]), undef,
@@ -67,11 +73,11 @@ is_action($around->(me => { x => 5, y => 4 }, threat => { x => 5, y => 3 }, wall
 	'wall', { x => 5, y => 4 }, 'without a footing rule any walkable cell will do');
 my $dryHere = sub { my ($x, $y) = @_; return tile($x, $y) eq '~' && !($x == 3 && $y == 1) };
 is($kite->(footing => $dryHere), undef, 'a fresh wall without footing does not get a replacement early');
-my $afterWaterFailure = $aroundWater->(me => { x => 2, y => 4 }, dryHere => 1,
+my $afterWaterFailure = $aroundWater->(me => { x => 2, y => 4 }, waterConcern => 1,
 	footing => undef, water => sub { $poolWater->(@_) && !($_[0] == 2 && $_[1] == 4) },
 	walls => [wall(2, 4, age => 2)]);
 is_action($afterWaterFailure, 'wall', { x => 4, y => 4 },
-	'a server-confirmed dry cell can get an early wet replacement');
+	'a cell with repeated failures can get an early wet replacement');
 my $wetReplacement = $kite->(footing => $dryHere, walls => [wall(3, 1, age => 25)]);
 is_action($wetReplacement, 'wall', { x => 4, y => 1 }, 'a wall on a dry cell gets a successor with footing');
 like($wetReplacement->{reason}, qr/with footing/, 'and says why');

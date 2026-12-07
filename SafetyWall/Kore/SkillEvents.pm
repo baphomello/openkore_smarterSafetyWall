@@ -14,7 +14,7 @@ use constant BASIC_FAILURE => 0;
 use constant POSITION_FAILURE => 26;
 
 sub skillHooks {
-	my ($kore, $name, $onDamage, $onWallFailure, $onAbort) = @_;
+	my ($kore, $name, $onDamage, $onWallFailure, $onAbort, $onComplete, $onWallCast) = @_;
 	my $casts = $kore->castLock;
 	my $discard = sub {
 		my ($id) = @_;
@@ -25,17 +25,25 @@ sub skillHooks {
 	return (
 		['packet/skill_cast', sub {
 			my $packet = $_[1];
-			$casts->started($packet, time);
+			return if $packet->{return};
+			my $now = time;
+			my $ownCast = $casts->started($packet, $now);
+			$onWallCast->($packet, $now) if $ownCast && $kore->isWallSkill($packet->{skillID});
 			$kore->noteVolleyCast($packet, ($packet->{wait} || 0) / 1000);
 		}],
 		['packet_skilluse', sub {
 			my $packet = $_[1];
-			$kore->noteVolleyCast($packet, 0) if $casts->finished($packet);
+			$kore->water->success($packet) if $kore->inGame;
+			my $now = time;
+			my $completed = $casts->finished($packet, $now) or return;
+			$kore->noteVolleyCast($packet, 0);
+			$onComplete->(@$completed{qw(skill seconds)}, $now);
 		}],
 		['packet/skill_use', sub {
 			my $packet = $_[1];
+			return if $packet->{return};
 			$kore->noteSkillDamage($packet);
-			$onDamage->(@$packet{qw(sourceID targetID damage)}, 1);
+			$onDamage->(@$packet{qw(sourceID targetID damage)}, 1, 0, $packet->{skillID});
 		}],
 		['packet_skillfail', sub {
 			my ($id, $cause) = @{ $_[1] }{qw(skillID cause)};
@@ -44,8 +52,8 @@ sub skillHooks {
 			$kore->resetVolley if defined $id && $id == SafetyWall::Kore::WATER_BALL_SKILL();
 			return $onWallFailure->(defined $cause && ($cause == BASIC_FAILURE || $cause == POSITION_FAILURE))
 				if $kore->isWallSkill($id);
-			my $cell = $kore->noteSkillFailed($id, $cause) or return;
-			message sprintf("[%s] (%d, %d) is not water for the server; walls avoid it now\n", $name, $cell->{x}, $cell->{y}), 'info';
+			my $cell = $kore->water->failed($id, $cause, time) or return;
+			message sprintf("[%s] Repeated Water Ball failures near (%d, %d); temporarily preferring other water cells\n", $name, $cell->{x}, $cell->{y}), 'info';
 		}],
 		['packet_castCancelled', sub {
 			my $id = $casts->cancelled($_[1]);

@@ -15,7 +15,8 @@ sub calculate {
 	my $threat = $state->{threat};
 	my $destination = $threat->{destination} || $threat;
 	my $key = join ':', $method, @$threat{qw(id x y engaged)}, @$destination{qw(x y)},
-		@{ $state->{me} }{qw(x y)}, (map { $_ // '' } @$state{qw(walking canCast walkSpeed placementSeconds)}),
+		@{ $state->{me} }{qw(x y)},
+		(map { $_ // '' } @$state{qw(walking canCast walkSpeed placementSeconds retreat waterConcern)}),
 		map { "$_->{x},$_->{y}" } @{ $state->{holdStrip} || [] };
 	$self->{$key} = $state->{planner}->$method($state) unless exists $self->{$key};
 	return $self->{$key};

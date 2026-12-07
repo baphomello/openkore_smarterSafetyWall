@@ -56,3 +56,7 @@ A short set of standing cells along one face of a map wall.
 ### Hold anchor
 
 The specified starting cell for a hold strip or a stationary hold.
+
+### Retreat
+
+An OpenKore `runFromTarget` route that deliberately moves away from an enemy.

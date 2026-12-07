@@ -19,13 +19,15 @@ sub new {
 sub choose {
 	my ($self, $state, $placement) = @_;
 	my $me = $state->{me};
+	my $canCast = $state->{canCast} && $placement->free($state, $me);
+	return $canCast ? $placement->action('wall', $me, 'restore protection after retreat') : undef
+		if $state->{retreat};
 	my $speed = $state->{walkSpeed} || DEFAULT_WALK_SPEED;
 	my $travel = sub { return _travelSeconds($me, $_[0], $speed) };
 	my $wall = $placement->ready($state, SEARCH_RANGE, sub {
 		my ($candidate) = @_;
 		return $candidate->{age} + $travel->($candidate) < 5 * $candidate->{level};
 	}, $self->{mode} eq 'auto' ? $travel : undef);
-	my $canCast = $state->{canCast} && $placement->free($state, $me);
 	return undef unless $wall || $canCast;
 	my $castSeconds = $state->{placementSeconds} // $state->{castSeconds} // 4;
 	my $cast = $canCast && (!$wall || $self->{mode} eq 'cast'

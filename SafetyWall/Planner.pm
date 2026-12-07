@@ -43,6 +43,7 @@ sub distance { return $_[0]{dist} }
 sub wallHug { return $_[0]{wallHug} }
 sub prefersWater { return $_[0]{preferWater} }
 sub hasHoldAnchor { return $_[0]{hold}->hasAnchor }
+sub canPrepareFor { my $self = shift; return $self->{placement}->canPrepareFor(@_) }
 
 sub holdStrip {
 	my ($self, $state) = @_;
@@ -130,10 +131,11 @@ sub decide {
 	if ($displaced) {
 		my $recovery = $self->{recovery}->choose($state, $placement);
 		return $recovery if $recovery;
+		return undef if $state->{retreat};
 		$state = { %$state, noRecoveryWall => 1 };
 	}
-	if ($current && $state->{dryHere}) {
-		my $recovery = $self->_recoverDryCell($state, $current);
+	if ($current && $state->{waterConcern}) {
+		my $recovery = $self->_recoverWaterConcern($state, $current);
 		return $recovery if $recovery;
 	}
 	return $self->{hold}->decide($state, $current, $placement, $budget) if $self->{pattern} eq 'hold';
@@ -175,7 +177,7 @@ sub decide {
 	return $placement->action('wall', $next, "new wall ($spent)");
 }
 
-sub _recoverDryCell {
+sub _recoverWaterConcern {
 	my ($self, $state, $current) = @_;
 	my ($placement, $budget) = @$self{qw(placement budget)};
 	my $hold = $self->{pattern} eq 'hold';
@@ -184,10 +186,10 @@ sub _recoverDryCell {
 		return cellDistance($_[0], $state->{me}) <= $radius && $state->{water}->(@{ $_[0] }{qw(x y)});
 	};
 	my $ready = $placement->ready($state, $radius, $wet);
-	return $placement->action('move', $ready, 'step off the dry cell onto a wet wall') if $ready;
+	return $placement->action('move', $ready, 'step onto another water cell') if $ready;
 	return undef unless $state->{canCast};
 	my $next = $budget->canPrepareStep($current, $state) && $placement->nextCell($state, 1, $wet);
-	return $next ? $placement->action('wall', $next, 'replace the wall on the dry cell') : undef;
+	return $next ? $placement->action('wall', $next, 'water checks failed on the current cell') : undef;
 }
 
 1;

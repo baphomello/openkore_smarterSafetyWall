@@ -68,6 +68,23 @@ sub requestedWallLevel {
 	return $action->{level};
 }
 
+sub confirmWall {
+	my ($self, $walls, $now) = @_;
+	my $action = $self->{pending} or return;
+	return unless $action->{type} eq 'wall' && _arrived({ walls => $walls }, $action);
+	return $self->advance({ walls => $walls }, $now);
+}
+
+sub wallCastStarted {
+	my ($self, $packet, $now) = @_;
+	my $action = $self->{pending} or return;
+	return unless $action->{type} eq 'wall' && defined $packet->{x} && defined $packet->{y}
+		&& defined $packet->{wait} && _sameCell($action, $packet);
+	my $deadline = $now + $packet->{wait} / 1000 + CONFIRMATION_GRACE;
+	$action->{until} = $deadline if $deadline > $action->{until};
+	return;
+}
+
 sub moveStarted {
 	my ($self, $destination, $now) = @_;
 	my $action = $self->{pending} or return;
@@ -96,6 +113,24 @@ sub rejectWall {
 	return unless $action->{type} eq 'wall';
 	$self->_retryLater($now);
 	return $action;
+}
+
+sub abandonWall {
+	my ($self, $walls) = @_;
+	my $action = $self->{pending} or return;
+	return unless $action->{type} eq 'wall';
+	return if _arrived({ walls => $walls }, $action);
+	delete $self->{pending};
+	return 1;
+}
+
+sub abandonMove {
+	my ($self, $position, $walking) = @_;
+	my $action = $self->{pending} or return;
+	return unless $action->{type} eq 'move';
+	delete $self->{interruptDelay} if _arrived({ me => $position, walking => $walking }, $action);
+	delete $self->{pending};
+	return 1;
 }
 
 sub _retryLater {

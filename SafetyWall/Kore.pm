@@ -5,48 +5,36 @@ use warnings;
 
 use Time::HiRes qw(time);
 
-use AI ();
 use Globals qw($char $accountID $field $monstersList %config);
 use Skill;
 use Utils ();
 
 use SafetyWall::Kore::CastLock;
-use SafetyWall::Kore::AttackEligibility qw(attackSlotEligible);
+use SafetyWall::Kore::Actions qw(busy walkQueued castWall move);
+use SafetyWall::Kore::AttackEligibility qw(attackSlotEligible deferNoMethodTimeout);
 use SafetyWall::Kore::Ground;
+use SafetyWall::Kore::Water;
 use SafetyWall::Kore::Routes qw(openkoreWalkOnTop isOpenkoreWalk dropAttackRoute attackApproach isPlayer canStep);
 use SafetyWall::Kore::Threats qw(monsterThreat nearestMonster monsterNameID);
 
 use constant {
 	BLUE_GEMSTONE    => 717,
-	WATER_BALL_SKILL => 86,
+	WATER_BALL_SKILL => SafetyWall::Kore::Water::SKILL_ID,
 	WATER_BALL_HIT_WINDOW => 0.25,
 };
 
 sub new {
 	my ($class) = @_;
-	return bless { castLock => SafetyWall::Kore::CastLock->new, ground => SafetyWall::Kore::Ground->new }, $class;
+	return bless { castLock => SafetyWall::Kore::CastLock->new, ground => SafetyWall::Kore::Ground->new,
+		water => SafetyWall::Kore::Water->new }, $class;
 }
 
 sub castLock { return $_[0]{castLock} }
 sub ground { return $_[0]{ground} }
+sub water { return $_[0]{water} }
 
 sub inGame {
 	return $char && $field && $monstersList && !$char->{dead} ? 1 : 0;
-}
-
-# Waiting for all of OpenKore's queued attacks can leave no room for a wall.
-# The server's movement and cast state can outlast their queued tasks.
-sub busy {
-	my ($self, $lockingSkill) = @_;
-	return 1 if (@_ > 1 ? $lockingSkill : $self->lockingSkill) || $self->postDelay;
-	my $action = AI::action() // '';
-	return 1 if $action eq 'skill_use' && (AI::args() || {})->{skill_used};
-	for my $i (0 .. $#Globals::ai_seq) {
-		return 1 if $Globals::ai_seq[$i] eq 'skill_use' && ($Globals::ai_seq_args[$i]{skillHandle} || '') eq 'MG_SAFETYWALL';
-	}
-	return 1 if $action eq 'move' || $action eq 'route';
-	return 1 unless Utils::actorFinishedMovement($char);
-	return 0;
 }
 
 sub monsterPosition {
@@ -54,10 +42,6 @@ sub monsterPosition {
 	my $monster = $monstersList->getByID($id) or return;
 	return if $monster->{dead};
 	return $monster->position;
-}
-
-sub walkQueued {
-	return scalar grep { $_ eq 'move' || $_ eq 'route' } @Globals::ai_seq;
 }
 
 sub lockingSkill {
@@ -98,6 +82,12 @@ sub configuredSkill {
 	return $skill ? $skill->getHandle : '';
 }
 
+sub slotMinCastTime {
+	my ($self, $prefix) = @_;
+	my $value = $config{"${prefix}_minCastTime"};
+	return defined $value && $value =~ /\A(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\z/ ? 0 + $value : 0;
+}
+
 sub isWallSkill {
 	my ($self, $id) = @_;
 	return defined $id && $id == Skill->new(handle => 'MG_SAFETYWALL')->getIDN;
@@ -134,50 +124,40 @@ sub walkable {
 	return sub { $field->isWalkable(@_) };
 }
 
-sub water {
-	my ($self) = @_;
-	my $map = $field->baseName;
-	return sub { $field->isWater(@_) && !$self->ground->dryAt($map, @_) };
-}
-
-sub knownDry { return $_[0]->ground->dryAt($field->baseName, @{ $_[1] }{qw(x y)}) }
-
-sub noteSkillFailed {
-	my ($self, $skillID, $cause) = @_;
-	return undef unless $char && $field && defined $cause && $cause == 0
-		&& defined $skillID && $skillID == Skill->new(handle => 'WZ_WATERBALL')->getIDN;
-	my $cell = $char->position or return undef;
-	return $self->ground->markDry($field, $cell);
-}
-
 sub wallLevel {
 	my ($self, $wanted) = @_;
 	my $level = $char->getSkillLevelByHandle('MG_SAFETYWALL') || 0;
 	return $wanted && $wanted < $level ? $wanted : $level;
 }
 
+sub movementPrevented {
+	my $statuses = $char->{statuses} || {};
+	return scalar grep { exists $statuses->{$_} } qw(
+		BODYSTATE_STUN EFST_BODYSTATE_STUN
+		BODYSTATE_FREEZING EFST_BODYSTATE_FREEZING
+		BODYSTATE_SLEEP EFST_BODYSTATE_SLEEP
+		BODYSTATE_STONECURSE EFST_BODYSTATE_STONECURSE
+	);
+}
+
+sub castPrevented {
+	my ($self) = @_;
+	my $statuses = $char->{statuses} || {};
+	return $self->movementPrevented || exists $statuses->{HEALTHSTATE_SILENCE}
+		|| exists $statuses->{EFST_HEALTHSTATE_SILENCE};
+}
+
 sub canCast {
 	my ($self, $level, $afterLock, $withoutGemstone) = @_;
 	return 0 unless $level;
-	return 0 if $char->statusActive('EFST_HEALTHSTATE_SILENCE') || $char->statusActive('HEALTHSTATE_SILENCE');
+	return 0 if $char->{muted};
+	return 0 if $self->castPrevented;
 	return 0 if $char->statusActive('MG_SAFETYWALL_DELAY');
 	return 0 if !$afterLock && $self->postDelay;
 	return 0 if $char->{sp} < (Skill->new(handle => 'MG_SAFETYWALL')->getSP($level) || 0);
 	return 1 if $withoutGemstone || $char->statusActive('EFST_INTOABYSS');
 	my $gem = $char->inventory->getByNameID(BLUE_GEMSTONE);
 	return $gem && $gem->{amount} ? 1 : 0;
-}
-
-sub castWall {
-	my ($self, $level, $cell) = @_;
-	AI::ai_skillUse('MG_SAFETYWALL', $level, 0, 0, $cell->{x}, $cell->{y});
-	return;
-}
-
-sub move {
-	my ($self, $cell) = @_;
-	$char->move($cell->{x}, $cell->{y});
-	return;
 }
 
 1;

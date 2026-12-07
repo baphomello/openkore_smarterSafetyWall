@@ -15,13 +15,16 @@ sub sync {
 	my %up = map { $_->{id} => 1 } @$current;
 	delete @{ $self->{walls} }{ grep { !$up{$_} } keys %{ $self->{walls} } };
 	for my $wall (@$current) {
+		my $occupied = $options{occupied} && $wall->{x} == $options{occupied}{x}
+			&& $wall->{y} == $options{occupied}{y};
 		if (my $observed = $self->{walls}{ $wall->{id} }) {
 			$observed->{level} = $wall->{level} if $wall->{level};
+			$observed->{visited} = 1 if $occupied;
 			next;
 		}
 		my $level = $wall->{level} || ($options{missingLevel} && $options{missingLevel}->($wall)) || 1;
 		$self->{walls}{ $wall->{id} } = { %$wall, level => $level, firstSeen => $now,
-			inherited => $options{inherited}, attacks => 0, skillAttacks => 0 };
+			inherited => $options{inherited}, visited => $occupied ? 1 : 0, attacks => 0, skillAttacks => 0 };
 	}
 	return;
 }
